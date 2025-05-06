@@ -1,0 +1,556 @@
+package com.example.navi26
+//This app is developed for human powered airplane
+//The target of this app is correcting and showing data for effective flight
+//import AttitudeIndicatorView
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import com.dsi.ant.plugins.antplus.pcc.AntPlusBikePowerPcc
+import com.dsi.ant.plugins.antplus.pcc.MultiDeviceSearch
+import com.dsi.ant.plugins.antplus.pcc.MultiDeviceSearch.SearchCallbacks
+import com.dsi.ant.plugins.antplus.pcc.defines.DeviceType
+import com.dsi.ant.plugins.antplus.pcc.defines.EventFlag
+import com.dsi.ant.plugins.antplus.pcc.defines.RequestAccessResult
+import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc
+import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc.IPluginAccessResultReceiver
+import com.dsi.ant.plugins.antplus.pccbase.MultiDeviceSearch.MultiDeviceSearchResult
+import com.dsi.ant.plugins.antplus.pccbase.PccReleaseHandle
+import com.example.navi26.SensorDataUploader.SensorValueProvider
+import com.example.navi26.UsbListener.UsbDataListener
+import kotlinx.coroutines.MainScope
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import java.math.BigDecimal
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.EnumSet
+import java.util.concurrent.TimeUnit
+import android.graphics.Path
+import android.os.PowerManager
+import android.view.WindowManager
+
+class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider {
+    //initialize osm and location manager
+    private lateinit var mapView: MapView
+    private lateinit var locationManager: LocationManager
+    private var currentBearing: Float = 0f
+    private var myLocationMarker: Marker? = null
+    //initialize textViews
+    private lateinit var azimuthText: TextView//方位角
+    private lateinit var pitchText: TextView//ピッチ
+    private lateinit var rollText: TextView//ロール
+    private lateinit var altText: TextView  // 高度表示用
+    private lateinit var airspeedText: TextView  // 対気速度表示用
+    private lateinit var rudText: TextView  // ラダー舵角表示用
+    private lateinit var eleText: TextView  // エレベーター舵角表示用
+    private lateinit var tempText: TextView //温度
+    private lateinit var powerText: TextView //出力
+    private lateinit var cadenceText: TextView //回転数
+
+    private lateinit var elapsedTimeTextView: TextView
+    private lateinit var distanceTextview: TextView
+    private var startTime: Long = 0
+    private var isRunning = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val timerRunnable = object : Runnable {
+        override fun run() {
+            val millis = System.currentTimeMillis() - startTime
+            val minutes = TimeUnit.MILLISECONDS.toMinutes(millis)
+            val seconds = TimeUnit.MILLISECONDS.toSeconds(millis) % TimeUnit.MINUTES.toSeconds(1)
+            val time = String.format("%02d:%02d", minutes, seconds)
+            elapsedTimeTextView.text = time
+            if (isRunning) {
+                handler.postDelayed(this, 1000) // 1秒ごとに更新
+            }
+        }
+    }
+
+    private lateinit var sensorDataUploader: SensorDataUploader
+    private lateinit var attitudeIndicatorView: AttitudeIndicatorView
+    private lateinit var powerGraphView: PowerGraphView
+    private var sensorValueProvider: SensorValueProvider? = null
+
+    private var previousLocation: Location? = null
+    private var totalDistance: Float = 0.0f
+
+    private lateinit var polyline: Polyline
+
+    private var latitude: Double = 0.0
+    private var longitude: Double = 0.0
+
+    private var azimuth : Float = 0f
+    private var pitch : Float = 0f
+    private var roll : Float = 0f
+    private var alt : Float = 21.3f  // 高度
+    private var speed : Float = 213f  // 対気速度
+    private var rudder : Float = 213f  // ラダー舵角
+    private var elevator : Float = 213f  // エレベーター舵角
+    private var rudmodified : Float = 213f
+    private var elemodified : Float = 213f
+    private var temperature : Float = 213F
+    private var pressure : Float = 213F
+    private var humidity : Float = 213F
+    private var power : Float = 213F
+    private var cadence : Float = 213F
+    private var intPower: Int = 0
+    private var intCadence: Int = 0
+
+    var rudzero : Float = 0.0f
+    var elezero : Float = 0.0f
+    private lateinit var resetRudderElevator: ResetRudderElevator
+
+    private val uiScope = MainScope() // Activityのライフサイクルに紐づいたスコープ
+    private val usbListener = UsbListener(uiScope) // uiScopeを渡してUsblistenerオブジェクトを作成
+
+    private var powerPcc: AntPlusBikePowerPcc? = null
+    private var textStatus: TextView? = null
+    private var multiDeviceSearch: MultiDeviceSearch? = null
+    private var releaseHandle: PccReleaseHandle<AntPlusBikePowerPcc>? = null
+    private var scaledDrawable: Drawable? = null
+    private val stateReceiver = AntPluginPcc.IDeviceStateChangeReceiver { newDeviceState ->
+        this@MainActivity.runOnUiThread {
+            if (newDeviceState != null) {
+                if (powerPcc != null) {
+                    textStatus?.text = "${powerPcc?.deviceName ?: "Unknown"}: $newDeviceState"
+                } else {
+                    textStatus?.text =
+                        "Power meter not connected." // powerPcc が null の場合のエラーメッセージ
+                }
+            } else {
+                textStatus?.text = "Device state is null." // newDeviceState が null の場合のエラーメッセージ
+            }
+        }
+    }
+
+    private lateinit var powerManager: PowerManager
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    @SuppressLint("MissingInflatedId")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Configuration.getInstance().userAgentValue = packageName
+        setContentView(R.layout.activity_main)
+
+        powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+
+        if (wakeLock == null) {
+            wakeLock = powerManager.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE,
+                "YourApp:KeepScreenOn"
+            )
+        }
+        wakeLock?.acquire()
+
+        // 常に画面を明るく保つ (WindowManager フラグを使用する代替手段 - より推奨)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        altText = findViewById(R.id.alt)
+        airspeedText = findViewById(R.id.airspeed)
+//        pitchText = findViewById(R.id.pitch)
+//        rollText = findViewById(R.id.roll)
+//        azimuthText = findViewById(R.id.azimuth)
+        rudText = findViewById(R.id.rud)
+        eleText = findViewById(R.id.ele)
+        tempText = findViewById(R.id.temp)
+        powerText = findViewById(R.id.power)
+        cadenceText = findViewById(R.id.cadence)
+        elapsedTimeTextView = findViewById(R.id.timeElapsedTextview)
+        distanceTextview = findViewById(R.id.distanceTextview)
+        attitudeIndicatorView = findViewById(R.id.attitudeIndicatorView)
+        powerGraphView = findViewById(R.id.powerGraphView)
+
+        val startButton: Button = findViewById(R.id.button1)
+        val stopButton: Button = findViewById(R.id.button2)
+        val resetButton: Button = findViewById(R.id.button3)
+        val saveButton: Button = findViewById(R.id.button4)
+        val resetElevatorButton: Button = findViewById(R.id.button5)
+        val resetRudderButton: Button = findViewById(R.id.button6)
+
+        sensorDataUploader = SensorDataUploader(applicationContext)
+        sensorDataUploader.setSensorValueProvider(this)
+
+        startButton.setOnClickListener {
+            if (!isRunning) {
+                startTime = System.currentTimeMillis()
+                isRunning = true
+                handler.post(timerRunnable)
+                startButton.text = "TRACKING"
+                sensorDataUploader.startLogging()
+            }
+        }
+
+        stopButton.setOnClickListener {
+            if (isRunning) {
+                isRunning = false
+                handler.removeCallbacks(timerRunnable)
+                startButton.text = "START"
+                sensorDataUploader.stopLogging()
+            }
+        }
+
+        resetButton.setOnClickListener {
+            elapsedTimeTextView.text = "00:00"
+            distanceTextview.text = "0.00m"
+        }
+        saveButton.setOnClickListener {
+            Toast.makeText(this, "start uploading", Toast.LENGTH_SHORT).show()
+            sensorDataUploader.closeAndUploadToDrive()
+            Toast.makeText(this, "upload successful", Toast.LENGTH_SHORT).show()
+        }
+
+        resetElevatorButton.setOnClickListener {
+            resetRudderElevator.saveElevator(elevator)
+            Toast.makeText(this, "elevator reset", Toast.LENGTH_SHORT).show()
+        }
+
+        resetRudderButton.setOnClickListener {
+            resetRudderElevator.saveRudder(rudder)
+            Toast.makeText(this, "rudder reset", Toast.LENGTH_SHORT).show()
+        }
+
+        checkPermissions()
+
+        locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0f, this)
+            locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 0, 0f, this)
+        } else {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), LOCATION_PERMISSION_REQUEST_CODE)
+        }
+
+        mapView = findViewById(R.id.mapView)
+        mapView.setTileSource(TileSourceFactory.MAPNIK)
+        mapView.setBuiltInZoomControls(true)
+        mapView.setMultiTouchControls(true)
+        mapView.controller.setZoom(17.0) // 初期ズームレベル
+
+        polyline = Polyline(mapView)
+        polyline.color = Color.RED
+        polyline.width = 5f
+
+        mapView.overlays.add(polyline)
+
+        val originalDrawable = ContextCompat.getDrawable(this, R.drawable.custom_marker)
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.03).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.03).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        usbListener.setUsbDataListener(this) // リスナーをセット
+        usbListener.registerReceiver(this) // USBパーミッションを監視
+
+        resetRudderElevator = ResetRudderElevator(this)
+        elezero = resetRudderElevator.getElevator()
+        rudzero = resetRudderElevator.getRudder()
+
+    }
+
+    public override fun onResume(){
+        super.onResume()
+        usbListener.registerReceiver(this) // ブロードキャスト受信登録
+        usbListener.connectUsb(this) // USB接続処理
+        usbListener.setUsbDataListener(this)
+        if (ActivityCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED && ActivityCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // TODO: Consider calling
+            //    ActivityCompat#requestPermissions
+            // here to request the missing permissions, and then overriding
+            //   public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            //                                          int[] grantResults)
+            // to handle the case where the user grants the permission. See the documentation
+            // for ActivityCompat#requestPermissions for more details.
+            return
+        }
+        locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1, 0f, this)
+        locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1, 0f, this)
+        mapView.onResume()
+    }
+
+    override fun onPause(){
+        super.onPause()
+        mapView.onPause()
+        locationManager.removeUpdates(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        powerPcc?.releaseAccess()
+        powerPcc = null
+        releaseHandle?.close()
+    }
+
+    override fun onDataReceived(data: String) {
+        val values = data.split(",")
+
+        if (values.size >= 10) {
+            try {
+                alt = values[0].toFloat() // Float型に変換
+                speed = values[1].toFloat()   // Float型に変換
+                pitch = values[2].toFloat() // Float型に変換
+                roll = values[3].toFloat() // Float型に変換
+                azimuth = values[4].toFloat() // Float型に変換
+                rudder = values[5].toFloat() // Float型に変換
+                elevator = values[6].toFloat() // Float型に変換
+                temperature = values[7].toFloat() // Float型に変換
+                humidity = values[8].toFloat() // Float型に変換
+                pressure = values[9].toFloat() // Float型に変換
+
+                rudmodified = rudder - rudzero
+                elemodified = elevator - elezero
+
+                runOnUiThread {
+                    // 表示を更新
+                    altText.text = "$alt"
+                    airspeedText.text = "$speed"
+//                    pitchText.text = "PITCH : $pitch deg"
+//                    rollText.text = "ROLL : $roll deg"
+//                    azimuthText.text = "AZIMUTH : $azimuth deg"
+                    rudText.text = "RUD : $rudmodified °"
+                    eleText.text = "ELE : $elemodified °"
+                    tempText.text = "$temperature ℃"
+
+                    myLocationMarker?.rotation = -azimuth // 方位角を適用
+                    mapView.invalidate() // 地図を再描画
+
+                    if (alt < 1) {
+                        altText.setTextColor(Color.RED) // 正の値の場合は緑色
+                    } else if (alt > 10) {
+                        altText.setTextColor(Color.RED) // 負の値の場合は赤色
+                    } else {
+                        altText.setTextColor(Color.WHITE) // 0の場合は黒色
+                    }
+
+                }
+                attitudeIndicatorView.updateADI(pitch, roll)
+            } catch (e: NumberFormatException) {
+                // 数値に変換できない場合の処理
+                altText.text = "データ形式エラー"
+                Log.e("onDataReceived", "数値変換エラー: ${e.message}")
+            }
+        } else {
+            altText.text = "データ不足"
+            Log.e("onDataReceived", "データ不足: ${data}")
+        }
+    }
+
+    override fun onUsbError(error: String) {
+        // Handle USB errors (e.g., show a Toast)
+        Toast.makeText(this, error, Toast.LENGTH_SHORT).show()
+    }
+
+    //Function to check permissions
+    private fun checkPermissions() {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+            permissions.add(Manifest.permission.BLUETOOTH_SCAN)
+        } else {
+            permissions.add(Manifest.permission.BLUETOOTH)
+        }
+
+        val permissionsToRequest = permissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+
+        startMultiDeviceSearch()
+
+    }
+
+    //Function to start ant+ multi device search
+    private fun startMultiDeviceSearch() {
+        val deviceTypes = EnumSet.of(DeviceType.BIKE_POWER)
+        val searchCallbacks: SearchCallbacks = object : SearchCallbacks {
+            override fun onDeviceFound(deviceFound: MultiDeviceSearchResult) {
+                connectToPowerMeter(deviceFound)
+            }
+
+            override fun onSearchStopped(reason: RequestAccessResult) {
+                runOnUiThread {
+                    val errorMessage = when (reason) {
+                        RequestAccessResult.CHANNEL_NOT_AVAILABLE -> "ANT+ channel not available."
+                        RequestAccessResult.OTHER_FAILURE -> "ANT+ search failed: Other failure."
+                        else -> "ANT+ search stopped: $reason"
+                    }
+                    Toast.makeText(this@MainActivity, errorMessage, Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            override fun onSearchStarted(supportsRssi: MultiDeviceSearch.RssiSupport) {
+                // 必要に応じて処理を追加
+
+            }
+        }
+
+        multiDeviceSearch = MultiDeviceSearch(this, deviceTypes, searchCallbacks)
+    }
+
+    //Function to connect to power meter and receive power and cadence
+    private fun connectToPowerMeter(deviceFound: MultiDeviceSearchResult) {
+        Log.d("MainActivity", "connectToPowerMeter() called for device ID: ${deviceFound.antDeviceNumber}")
+        val calculatedPowerReceiver =
+            object : AntPlusBikePowerPcc.ICalculatedPowerReceiver {
+                override fun onNewCalculatedPower(
+                    estTimestamp: Long,
+                    eventFlags: EnumSet<EventFlag>?,
+                    dataSource: AntPlusBikePowerPcc.DataSource,
+                    calculatedPower: BigDecimal
+                ) {
+                    power = calculatedPower.toFloat()
+                    intPower = power.toInt()
+                    powerGraphView.updatePowerGraph(power)
+                    runOnUiThread {
+                        powerText?.text = "$intPower"
+                    }
+                }
+            }
+
+        val calculatedCadenceReceiver =
+            object : AntPlusBikePowerPcc.ICalculatedCrankCadenceReceiver {
+                override fun onNewCalculatedCrankCadence(
+                    estTimestamp: Long,
+                    eventFlags: EnumSet<EventFlag>?,
+                    dataSource: AntPlusBikePowerPcc.DataSource,
+                    calculatedCrankCadence: BigDecimal
+                ) {
+                    cadence = calculatedCrankCadence.toFloat()
+                    intCadence = cadence.toInt()
+                    runOnUiThread {
+                        cadenceText?.text = "$intCadence"
+                    }
+                }
+            }
+
+        val accessResultReceiver =
+            IPluginAccessResultReceiver<AntPlusBikePowerPcc> { result, resultCode, initialDeviceState ->
+                runOnUiThread {
+                    if (resultCode == RequestAccessResult.SUCCESS) {
+                        this@MainActivity.powerPcc = result
+                        powerPcc?.subscribeCalculatedPowerEvent(calculatedPowerReceiver)
+                        powerPcc?.subscribeCalculatedCrankCadenceEvent(calculatedCadenceReceiver)
+                        Toast.makeText(this@MainActivity, "Connected to Power Meter", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Connection failed: $resultCode, ${resultCode.name}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        //Requesting ant+ plugin service
+        Log.d("MainActivity", "Calling AntPlusBikePowerPcc.requestAccess()")
+        releaseHandle=AntPlusBikePowerPcc.requestAccess(
+            this@MainActivity,
+            this,
+            true, // 最初に見つかったデバイスに接続
+            0, // 近接検索なし
+            accessResultReceiver,
+            stateReceiver
+        )
+        Log.d("MainActivity", "AntPlusBikePowerPcc.requestAccess() returned")
+    }
+
+    override fun onLocationChanged(location: Location) {
+        val currentPoint = GeoPoint(location.latitude, location.longitude)
+        mapView.controller.animateTo(currentPoint)
+
+        if (myLocationMarker == null) {
+            myLocationMarker = Marker(mapView)
+            myLocationMarker?.icon = scaledDrawable
+            myLocationMarker?.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            mapView.overlays.add(myLocationMarker)
+        }
+        myLocationMarker?.position = currentPoint
+
+        if (isRunning) {
+            if (previousLocation != null) {
+                val distance = location.distanceTo(previousLocation!!)
+                totalDistance += distance.toInt()
+                latitude = location.latitude
+                longitude = location.longitude
+
+                runOnUiThread {
+                    distanceTextview?.text = String.format("%.2f m", totalDistance)
+                }
+            } else {
+                // 最初の位置情報を受信した場合の処理 (previousLocation の初期化)
+                previousLocation = location
+
+                totalDistance = 0.0f // 必要に応じてリセット
+                runOnUiThread {
+                    distanceTextview?.text = String.format("%.2f m", totalDistance)
+                }
+            }
+            polyline.addPoint(currentPoint)
+            previousLocation = location // 現在の位置を前の位置として保存 (isRunning が true の場合のみ更新)
+        } else {
+            // isRunning が false の場合、previousLocation を null にリセット
+            previousLocation = null
+        }
+
+        mapView.invalidate() // 地図を再描画
+    }
+
+    companion object {
+        private const val LOCATION_PERMISSION_REQUEST_CODE = 123
+    }
+
+    override fun onStop() {
+        super.onStop()
+        isRunning = false
+        handler.removeCallbacks(timerRunnable)
+    }
+
+    override fun getSensorValue(): List<String> {
+        val timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        return listOf(
+            timestamp,
+            elapsedTimeTextView.text.toString(), // テキストの内容を取得
+            distanceTextview.text.toString(),    // テキストの内容を取得
+            latitude.toString(),
+            longitude.toString(),
+            alt.toString(),
+            speed.toString(),
+            power.toString(),
+            cadence.toString(),
+            (-1*pitch).toString(),
+            roll.toString(),
+            azimuth.toString(),
+            rudmodified.toString(),
+            elemodified.toString(),
+            temperature.toString(),
+            pressure.toString(),
+            humidity.toString()
+        )
+    }
+}

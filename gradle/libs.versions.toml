@@ -1,0 +1,58 @@
+[versions]
+agp = "8.6.0"
+googleApiClientAndroid = "1.35.0"
+googleApiClientAndroidVersion = "1.34.0"
+googleApiServicesDrive = "v3-rev20230403-1.32.1"
+googleApiServicesDriveVersion = "v3-rev20240303-2.0.0"
+googleGoogleApiClientAndroid = "2.0.0"
+googleGoogleApiServicesDrive = "v3-rev20240509-2.0.0"
+googleHttpClientGson = "1.42.3"
+googleHttpClientGsonVersion = "1.43.2"
+googleOauthClient = "1.35.0"
+googleOauthClientJetty = "1.34.0"
+gson = "2.10.1"
+guava = "32.0.1-jre"
+kotlin = "1.9.0"
+coreKtx = "1.15.0"
+junit = "4.13.2"
+junitVersion = "1.2.1"
+espressoCore = "3.6.1"
+appcompat = "1.7.0"
+material = "1.12.0"
+okhttp = "4.11.0"
+okhttpVersion = "4.12.0"
+playServicesDrive = "17.0.0"
+poi = "5.2.5"
+playServicesAuthBase = "18.1.0"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+google-api-client-android = { module = "com.google.api-client:google-api-client-android", version.ref = "googleApiClientAndroid" }
+google-api-client-android-v1340 = { module = "com.google.api-client:google-api-client-android", version.ref = "googleApiClientAndroidVersion" }
+google-api-client-android-v200 = { module = "com.google.api-client:google-api-client-android", version.ref = "googleGoogleApiClientAndroid" }
+google-api-services-drive = { module = "com.google.apis:google-api-services-drive", version.ref = "googleApiServicesDrive" }
+google-api-services-drive-vv3rev20240303200 = { module = "com.google.apis:google-api-services-drive", version.ref = "googleApiServicesDriveVersion" }
+google-api-services-drive-vv3rev20240509200 = { module = "com.google.apis:google-api-services-drive", version.ref = "googleGoogleApiServicesDrive" }
+google-http-client-google-http-client-gson = { module = "com.google-http-client:google-http-client-gson", version.ref = "googleHttpClientGsonVersion" }
+google-http-client-gson = { module = "com.google.http-client:google-http-client-gson", version.ref = "googleHttpClientGson" }
+google-oauth-client = { module = "com.google.oauth-client:google-oauth-client", version.ref = "googleOauthClient" }
+google-oauth-client-jetty = { module = "com.google.oauth-client:google-oauth-client-jetty", version.ref = "googleOauthClientJetty" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-v4120 = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttpVersion" }
+play-services-drive = { module = "com.google.android.gms:play-services-drive", version.ref = "playServicesDrive" }
+play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesAuthBase" }
+poi = { module = "org.apache.poi:poi", version.ref = "poi" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
+play-services-auth-base = { group = "com.google.android.gms", name = "play-services-auth-base", version.ref = "playServicesAuthBase" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+
