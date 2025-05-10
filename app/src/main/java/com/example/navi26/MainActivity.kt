@@ -53,7 +53,7 @@ import android.graphics.Path
 import android.os.PowerManager
 import android.view.WindowManager
 
-class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider {
+class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener {
     //initialize osm and location manager
     private lateinit var mapView: MapView
     private lateinit var locationManager: LocationManager
@@ -93,6 +93,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private lateinit var attitudeIndicatorView: AttitudeIndicatorView
     private lateinit var powerGraphView: PowerGraphView
     private var sensorValueProvider: SensorValueProvider? = null
+
+    private lateinit var agoraVoiceManager: AgoraVoiceManager // AgoraVoiceManagerのインスタンス
+    private val REQUEST_CODE_AUDIO = 1001
 
     private var previousLocation: Location? = null
     private var totalDistance: Float = 0.0f
@@ -155,6 +158,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         Configuration.getInstance().userAgentValue = packageName
         setContentView(R.layout.activity_main)
 
+        agoraVoiceManager = AgoraVoiceManager(this@MainActivity, this@MainActivity)
+        checkAudioPermission()
+
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
 
         if (wakeLock == null) {
@@ -201,6 +207,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 startButton.text = "TRACKING"
                 sensorDataUploader.startLogging()
             }
+//            agoraVoiceManager.initAgoraEngine() // パーミッションがあればSDK初期化
+            agoraVoiceManager.joinChannel()
         }
 
         stopButton.setOnClickListener {
@@ -210,6 +218,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 startButton.text = "START"
                 sensorDataUploader.stopLogging()
             }
+            agoraVoiceManager.leaveChannel()
         }
 
         resetButton.setOnClickListener {
@@ -311,7 +320,42 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         powerPcc?.releaseAccess()
         powerPcc = null
         releaseHandle?.close()
+        agoraVoiceManager.release() // SDKリソースを解放
     }
+
+    private fun checkAudioPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
+
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                REQUEST_CODE_AUDIO
+            )
+        } else {
+            // パーミッションが既にある場合は Agora SDK 初期化
+            agoraVoiceManager.initAgoraEngine()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        when (requestCode) {
+            REQUEST_CODE_AUDIO -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    agoraVoiceManager.initAgoraEngine()
+                } else {
+                    Toast.makeText(this, "音声のパーミッションが必要です", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
 
     override fun onDataReceived(data: String) {
         val values = data.split(",")
@@ -552,5 +596,36 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             pressure.toString(),
             humidity.toString()
         )
+    }
+
+    // UIを更新するヘルパーメソッド (メインスレッドで実行)
+    private fun updateUIStatus(status: String) {
+        Toast.makeText(this, "status: $status", Toast.LENGTH_SHORT).show()
+    }
+
+    // --- AgoraVoiceManager.AgoraEventListener の実装 ---
+
+    override fun onJoinChannelSuccess(channel: String, uid: Int, elapsed: Int) {
+        updateUIStatus("チャンネル参加成功: $channel, UID: $uid")
+        Toast.makeText(this, "チャンネル参加成功", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onUserOffline(uid: Int, reason: Int) {
+        Toast.makeText(this, "ユーザーがオフラインになりました: UID $uid", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onUserMuteAudio(uid: Int, muted: Boolean) {
+        Toast.makeText(this, "UID $uid がミュート状態: $muted", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onError(err: Int) {
+        updateUIStatus("エラー発生: $err")
+        Toast.makeText(this, "エラー: $err", Toast.LENGTH_LONG).show()
+        agoraVoiceManager.leaveChannel() // エラー時はチャンネルを離れる
+    }
+
+    override fun onLogMessage(message: String) {
+        // AgoraVoiceManagerからの内部メッセージをToastで表示
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }

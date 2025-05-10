@@ -38,16 +38,7 @@ android {
     }
     packaging {
         resources {
-            excludes += "META-INF/INDEX.LIST"
-        }
-    }
-    android {
-        // ... 他の設定
-
-        packagingOptions {
-            resources {
-                excludes += "META-INF/DEPENDENCIES"
-            }
+            excludes += listOf("META-INF/INDEX.LIST", "META-INF/DEPENDENCIES")
         }
     }
 }
@@ -64,6 +55,7 @@ dependencies {
     implementation("net.sf.kxml:kxml2:2.3.0")
     implementation(files("libs/fit_21.105.00.jar"))
     implementation(files("libs/android-antplus-plugin-lib-release_3.9.0.aar"))
+//    implementation(files("libs/agora-rtc-sdk.jar"))
     implementation("org.osmdroid:osmdroid-android:6.1.17")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
 
@@ -91,4 +83,5 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1") {
         exclude(group = "org.apache.httpcomponents", module = "httpclient")
     }
+    implementation("io.agora.rtc:voice-sdk:4.5.2")
 }
