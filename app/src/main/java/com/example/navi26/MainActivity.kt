@@ -5,6 +5,7 @@ package com.example.navi26
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -50,7 +51,9 @@ import java.time.format.DateTimeFormatter
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 import android.graphics.Path
+import android.net.Uri
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
 
 class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener {
@@ -95,7 +98,15 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private var sensorValueProvider: SensorValueProvider? = null
 
     private lateinit var agoraVoiceManager: AgoraVoiceManager // AgoraVoiceManagerのインスタンス
-    private val REQUEST_CODE_AUDIO = 1001
+    // private val REQUEST_CODE_AUDIO = 1001
+    private val PERMISSION_REQ_ID = 22
+
+    private val REQUIRED_PERMISSIONS = arrayOf(
+        Manifest.permission.RECORD_AUDIO
+        // 必要に応じて他のパーミッションを追加
+        // Manifest.permission.CAMERA // ビデオ通話を行う場合
+        // Manifest.permission.POST_NOTIFICATIONS // Android 13 (API 33) 以降で通知を使用する場合
+    )
 
     private var previousLocation: Location? = null
     private var totalDistance: Float = 0.0f
@@ -159,7 +170,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         setContentView(R.layout.activity_main)
 
         agoraVoiceManager = AgoraVoiceManager(this@MainActivity, this@MainActivity)
-        checkAudioPermission()
+        checkAndRequestPermissions()
 
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
 
@@ -323,38 +334,63 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         agoraVoiceManager.release() // SDKリソースを解放
     }
 
-    private fun checkAudioPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED) {
-
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                REQUEST_CODE_AUDIO
-            )
-        } else {
-            // パーミッションが既にある場合は Agora SDK 初期化
-            agoraVoiceManager.initAgoraEngine()
+    private fun hasAllRequiredPermissions(): Boolean {
+        return REQUIRED_PERMISSIONS.all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
     }
 
+    private fun checkAndRequestPermissions() {
+        if (hasAllRequiredPermissions()) {
+            // すべてのパーミッションが既に許可されている場合、SDKを初期化
+            Log.d("MainActivity", "すべての必要な権限が既に許可されています。Agora SDKを初期化します。")
+            agoraVoiceManager.initAgoraEngine()
+        } else {
+            // 許可されていないパーミッションがあれば要求
+            Log.d("MainActivity", "必要な権限が不足しています。パーミッションを要求します。")
+            ActivityCompat.requestPermissions(
+                this,
+                REQUIRED_PERMISSIONS, // 必要なすべてのパーミッションをまとめて要求
+                PERMISSION_REQ_ID
+            )
+        }
+    }
+
+    // パーミッション要求の結果を受け取るコールバック
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults) // 親クラスのメソッドを呼び出す
 
-        when (requestCode) {
-            REQUEST_CODE_AUDIO -> {
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    agoraVoiceManager.initAgoraEngine()
-                } else {
-                    Toast.makeText(this, "音声のパーミッションが必要です", Toast.LENGTH_SHORT).show()
+        if (requestCode == PERMISSION_REQ_ID) {
+            // リクエストされたすべてのパーミッションが許可されたか確認
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                Log.d("MainActivity", "onRequestPermissionsResult: すべての必要な権限が許可されました。Agora SDKを初期化します。")
+                agoraVoiceManager.initAgoraEngine() // ここでSDKを初期化
+                Toast.makeText(this, "すべての必要な権限が許可されました。", Toast.LENGTH_SHORT).show()
+            } else {
+                Log.w("MainActivity", "onRequestPermissionsResult: 必要な権限の一部または全てが拒否されました。")
+                Toast.makeText(this, "必要な権限が拒否されました。音声通話機能は制限されます。", Toast.LENGTH_LONG).show()
+
+                // オプション：ユーザーが「今後表示しない」を選択して拒否した場合のハンドリング
+                // 各危険なパーミッションについて個別にチェックするのがより丁寧です
+                if (!ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.RECORD_AUDIO)) {
+                    // ユーザーがマイク権限を「今後表示しない」を選択して永続的に拒否した場合
+                    Log.d("MainActivity", "マイク権限が永続的に拒否されました。設定画面へ誘導します。")
+                    Toast.makeText(this, "マイク権限が永続的に拒否されました。設定から許可してください。", Toast.LENGTH_LONG).show()
+
+                    // アプリ設定画面への誘導
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    val uri = Uri.fromParts("package", packageName, null)
+                    intent.data = uri
+                    startActivity(intent)
                 }
             }
         }
     }
+
 
 
     override fun onDataReceived(data: String) {

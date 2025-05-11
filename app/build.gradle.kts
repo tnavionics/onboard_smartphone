@@ -83,5 +83,5 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1") {
         exclude(group = "org.apache.httpcomponents", module = "httpclient")
     }
-    implementation("io.agora.rtc:voice-sdk:4.5.2")
+    implementation("io.agora.rtc:full-sdk:4.5.2")
 }
