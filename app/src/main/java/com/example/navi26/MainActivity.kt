@@ -51,12 +51,13 @@ import java.time.format.DateTimeFormatter
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
 import android.graphics.Path
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 
-class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener {
+class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener, OrientationSensorListener {
     //initialize osm and location manager
     private lateinit var mapView: MapView
     private lateinit var locationManager: LocationManager
@@ -97,6 +98,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private lateinit var powerGraphView: PowerGraphView
     private var sensorValueProvider: SensorValueProvider? = null
 
+    private lateinit var orientationSensorManager: GetSmartphoneAttitude
+
     private lateinit var agoraVoiceManager: AgoraVoiceManager // AgoraVoiceManagerのインスタンス
     // private val REQUEST_CODE_AUDIO = 1001
     private val PERMISSION_REQ_ID = 22
@@ -119,6 +122,11 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private var azimuth : Float = 0f
     private var pitch : Float = 0f
     private var roll : Float = 0f
+
+    private var azimuth3 : Float = 0f
+    private var pitch3 : Float = 0f
+    private var roll3 : Float = 0f
+
     private var alt : Float = 21.3f  // 高度
     private var speed : Float = 213f  // 対気速度
     private var rudder : Float = 213f  // ラダー舵角
@@ -168,6 +176,11 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue = packageName
         setContentView(R.layout.activity_main)
+
+        val sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        orientationSensorManager = GetSmartphoneAttitude(sensorManager, this)
+
+        orientationSensorManager.startListening()
 
         agoraVoiceManager = AgoraVoiceManager(this@MainActivity, this@MainActivity)
         checkAndRequestPermissions()
@@ -318,12 +331,16 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1, 0f, this)
         locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1, 0f, this)
         mapView.onResume()
+
+        orientationSensorManager.startListening()
     }
 
     override fun onPause(){
         super.onPause()
         mapView.onPause()
         locationManager.removeUpdates(this)
+
+        orientationSensorManager.stopListening()
     }
 
     override fun onDestroy() {
@@ -332,6 +349,22 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         powerPcc = null
         releaseHandle?.close()
         agoraVoiceManager.release() // SDKリソースを解放
+    }
+
+    override fun onOrientationChanged(azimuth2: Float, pitch2: Float, roll2: Float) {
+        pitch = pitch2
+        roll = roll2
+        azimuth = azimuth2
+        attitudeIndicatorView.updateADI(pitch, roll)
+        runOnUiThread {
+            myLocationMarker?.rotation = -azimuth // 方位角を適用
+            mapView.invalidate() // 地図を再描画
+        }
+    }
+
+    // onSensorNotAvailableメソッドも正しく実装されていることを確認
+    override fun onSensorNotAvailable() {
+
     }
 
     private fun hasAllRequiredPermissions(): Boolean {
@@ -400,9 +433,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             try {
                 alt = values[0].toFloat() // Float型に変換
                 speed = values[1].toFloat()   // Float型に変換
-                pitch = values[2].toFloat() // Float型に変換
-                roll = values[3].toFloat() // Float型に変換
-                azimuth = values[4].toFloat() // Float型に変換
+                pitch3 = values[2].toFloat() // Float型に変換
+                roll3 = values[3].toFloat() // Float型に変換
+                azimuth3 = values[4].toFloat() // Float型に変換
                 rudder = values[5].toFloat() // Float型に変換
                 elevator = values[6].toFloat() // Float型に変換
                 temperature = values[7].toFloat() // Float型に変換
