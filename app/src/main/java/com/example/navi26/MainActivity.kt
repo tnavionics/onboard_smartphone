@@ -143,6 +143,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
 
     var rudzero : Float = 0.0f
     var elezero : Float = 0.0f
+    var pitchzero : Float = 0.0f
+    var rollzero : Float = 0.0f
     private lateinit var resetRudderElevator: ResetRudderElevator
 
     private val uiScope = MainScope() // Activityのライフサイクルに紐づいたスコープ
@@ -219,6 +221,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         val saveButton: Button = findViewById(R.id.button4)
         val resetElevatorButton: Button = findViewById(R.id.button5)
         val resetRudderButton: Button = findViewById(R.id.button6)
+        val resetPitchButton: Button = findViewById(R.id.button7)
+        val resetRollButton: Button = findViewById(R.id.button8)
 
         sensorDataUploader = SensorDataUploader(applicationContext)
         sensorDataUploader.setSensorValueProvider(this)
@@ -265,6 +269,16 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             Toast.makeText(this, "rudder reset", Toast.LENGTH_SHORT).show()
         }
 
+        resetPitchButton.setOnClickListener {
+            resetRudderElevator.savePitch(pitch)
+            Toast.makeText(this, "pitch reset", Toast.LENGTH_SHORT).show()
+        }
+
+        resetRollButton.setOnClickListener {
+            resetRudderElevator.saveRoll(roll)
+            Toast.makeText(this, "roll reset", Toast.LENGTH_SHORT).show()
+        }
+
         checkPermissions()
 
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -303,6 +317,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         resetRudderElevator = ResetRudderElevator(this)
         elezero = resetRudderElevator.getElevator()
         rudzero = resetRudderElevator.getRudder()
+        pitchzero = resetRudderElevator.getPitch()
+        rollzero = resetRudderElevator.getRoll()
 
     }
 

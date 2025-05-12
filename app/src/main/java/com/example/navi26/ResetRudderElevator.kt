@@ -7,6 +7,8 @@ class ResetRudderElevator(private val context: Context) {
 
     private val rudderKey = "rudderValue"
     private val elevatorKey = "elevatorValue"
+    private val pitchKey = "pitchValue"
+    private val rollKey = "rollValue"
 
     fun saveRudder(rudder: Float) {
         with(sharedPref.edit()) {
@@ -22,6 +24,20 @@ class ResetRudderElevator(private val context: Context) {
         }
     }
 
+    fun savePitch(pitch: Float) {
+        with(sharedPref.edit()) {
+            putFloat(pitchKey, pitch)
+            apply()
+        }
+    }
+
+    fun saveRoll(roll: Float) {
+        with(sharedPref.edit()) {
+            putFloat(rollKey, roll)
+            apply()
+        }
+    }
+
     fun getRudder(): Float {
         return sharedPref.getFloat(rudderKey, 0.0f) // デフォルト値は 0.0f
     }
@@ -29,4 +45,13 @@ class ResetRudderElevator(private val context: Context) {
     fun getElevator(): Float {
         return sharedPref.getFloat(elevatorKey, 0.0f) // デフォルト値は 0.0f
     }
+
+    fun getPitch(): Float {
+        return sharedPref.getFloat(pitchKey, 0.0f) // デフォルト値は 0.0f
+    }
+
+    fun getRoll(): Float {
+        return sharedPref.getFloat(rollKey, 0.0f) // デフォルト値は 0.0f
+    }
+
 }
