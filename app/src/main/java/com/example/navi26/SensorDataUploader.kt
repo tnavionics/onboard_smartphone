@@ -32,9 +32,10 @@ class SensorDataUploader(private val context: Context) {
     private var rowNum = 0
     private var workbook: Workbook? = null
     private var sheet: org.apache.poi.ss.usermodel.Sheet? = null
-    private val fileName = "flight_log_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.xlsx"
-    private val localFile: File = File(context.getExternalFilesDir(null), fileName)
+    private var fileName: String = "" // 空で初期化
+    private var localFile: File? = null // null許容型に変更
     private var timer: Timer? = null
+    private val templateFileName = "template_log.xlsx"
 
     private val sensorHeaders = listOf(
         "Timestamp", "Elapsedtime", "Distance", "Latitude", "Longitude", "Altitude",
@@ -42,63 +43,97 @@ class SensorDataUploader(private val context: Context) {
         "Elevator", "Temperature", "Pressure", "Humidity"
     )
 
+    private val sensorLogData = mutableListOf<List<String>>()
+
     fun startLogging() {
         if (!isLogging) {
             isLogging = true
-            workbook = XSSFWorkbook()
-            sheet = workbook?.createSheet("SensorData")
-            rowNum = 0 // 開始時にリセット
-            val headerRow = sheet?.createRow(rowNum++)
-            sensorHeaders.forEachIndexed { index, header ->
-                headerRow?.createCell(index)?.setCellValue(header)
-            }
-            // handler.post(loggingRunnable) // handler.postDelayed を使用しているので不要
+            sensorLogData.clear() // 開始時にクリア
+            val startTime = LocalDateTime.now()
+            fileName = "flight_log_${startTime.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.xlsx"
+            localFile = File(context.getExternalFilesDir(null), fileName) // localFile の生成もここで行う
 
             // Timer を使用して定期的にログ記録
             timer = Timer()
-            timer?.schedule(0, 1000) { // 0ms遅延で開始、1000ms間隔
+            timer?.schedule(0, 1000) {
                 sensorValueProvider?.getSensorValue()?.let { sensorData ->
-                    // UIスレッドで Excel 書き込みを行う必要がある場合は handler.post を使用
                     handler.post {
-                        writeToExcel(sensorData)
+                        sensorLogData.add(sensorData)
                     }
                 }
             }
-
-            Log.d("SensorUploader", "Logging started.")
+            Log.d("SensorUploader", "Logging started using template.")
         }
     }
 
     fun stopLogging() {
         isLogging = false
-        Log.d("SensorUploader", "Logging stopped, preparing for upload to Drive.")
+        timer?.cancel()
+        timer = null
+        Log.d("SensorUploader", "Logging stopped, preparing for upload with template.")
     }
 
     private fun writeToExcel(data: List<String>) {
         sheet?.let { sh ->
             val row = sh.createRow(rowNum++)
             data.forEachIndexed { index, value ->
-                row.createCell(index)?.setCellValue(value)
+                val cell = row.createCell(index)
+                when (index) {
+                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 -> { // 数値として書き込みたい列のインデックス
+                        try {
+                            val numericValue = value.toDouble()
+                            cell?.setCellValue(numericValue)
+                        } catch (e: NumberFormatException) {
+                            cell?.setCellValue(value) // パース失敗時は文字列として書き込む
+                            Log.w("ExcelWrite", "Could not parse as double: $value at index $index")
+                        }
+                    }
+                    else -> {
+                        cell?.setCellValue(value) // Timestamp は文字列として書き込む
+                    }
+                }
             }
         }
     }
 
     fun closeAndUploadToDrive() {
-        workbook?.let { wb ->
+        localFile?.let { file ->
             try {
+                val inputStream = context.assets.open(templateFileName)
+                workbook = XSSFWorkbook(inputStream)
+                sheet = workbook?.getSheet("SensorData")
+                rowNum = 0 // シートを開いた後にリセット
+
+                // ヘッダー行を再書き込み
+                val headerRow = sheet?.getRow(rowNum++) ?: sheet?.createRow(0)
+                sensorHeaders.forEachIndexed { index, header ->
+                    headerRow?.createCell(index)?.setCellValue(header)
+                }
+
+                // 新しいデータを書き込む
+                sensorLogData.forEach { data ->
+                    writeToExcel(data)
+                }
+
                 val outputStream = FileOutputStream(localFile)
-                wb.write(outputStream)
-                wb.close()
+                workbook?.write(outputStream)
+                workbook?.close()
                 outputStream.close()
-                Log.d("SensorUploader", "Excel file saved locally: ${localFile.absolutePath}")
+                Log.d("SensorUploader", "Excel file saved locally: ${file.absolutePath}")
 
                 val driveService = createDriveService(context)
-                uploadFileToDriveInternal(driveService, localFile, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                uploadFileToDriveInternal(
+                    driveService,
+                    file,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+
             } catch (e: IOException) {
-                Log.e("SensorUploader", "Error closing or saving Excel: ${e.message}", e)
+                Log.e("SensorUploader", "Error handling Excel template: ${e.message}", e)
+            } finally {
+                workbook = null
+                sheet = null
             }
-            workbook = null
-            sheet = null
         }
     }
 

@@ -127,17 +127,17 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private var pitch3 : Float = 0f
     private var roll3 : Float = 0f
 
-    private var alt : Float = 21.3f  // 高度
-    private var speed : Float = 213f  // 対気速度
-    private var rudder : Float = 213f  // ラダー舵角
-    private var elevator : Float = 213f  // エレベーター舵角
-    private var rudmodified : Float = 213f
-    private var elemodified : Float = 213f
-    private var temperature : Float = 213F
-    private var pressure : Float = 213F
-    private var humidity : Float = 213F
-    private var power : Float = 213F
-    private var cadence : Float = 213F
+    private var alt : Float = 0f  // 高度
+    private var speed : Float = 0f  // 対気速度
+    private var rudder : Float = 0f  // ラダー舵角
+    private var elevator : Float = 0f  // エレベーター舵角
+    private var rudmodified : Float = 0f
+    private var elemodified : Float = 0f
+    private var temperature : Float = 0f
+    private var pressure : Float = 0f
+    private var humidity : Float = 0f
+    private var power : Float = 0f
+    private var cadence : Float = 0f
     private var intPower: Int = 0
     private var intCadence: Int = 0
 
@@ -145,6 +145,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     var elezero : Float = 0.0f
     var pitchzero : Float = 0.0f
     var rollzero : Float = 0.0f
+    var altzero : Float = 0.0f
+
     private lateinit var resetRudderElevator: ResetRudderElevator
 
     private val uiScope = MainScope() // Activityのライフサイクルに紐づいたスコープ
@@ -223,6 +225,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         val resetRudderButton: Button = findViewById(R.id.button6)
         val resetPitchButton: Button = findViewById(R.id.button7)
         val resetRollButton: Button = findViewById(R.id.button8)
+        val resetAltButton: Button = findViewById(R.id.button9)
 
         sensorDataUploader = SensorDataUploader(applicationContext)
         sensorDataUploader.setSensorValueProvider(this)
@@ -279,6 +282,11 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             Toast.makeText(this, "roll reset", Toast.LENGTH_SHORT).show()
         }
 
+        resetAltButton.setOnClickListener {
+            resetRudderElevator.saveAlt(alt)
+            Toast.makeText(this, "alt reset", Toast.LENGTH_SHORT).show()
+        }
+
         checkPermissions()
 
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -319,6 +327,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         rudzero = resetRudderElevator.getRudder()
         pitchzero = resetRudderElevator.getPitch()
         rollzero = resetRudderElevator.getRoll()
+        altzero = resetRudderElevator.getAlt()
 
     }
 
@@ -371,6 +380,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         pitch = pitch2
         roll = roll2
         azimuth = azimuth2
+        pitch -= pitchzero
+        roll -= rollzero
+
         attitudeIndicatorView.updateADI(pitch, roll)
         runOnUiThread {
             myLocationMarker?.rotation = -azimuth // 方位角を適用
@@ -539,9 +551,13 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             }
 
             override fun onSearchStarted(supportsRssi: MultiDeviceSearch.RssiSupport) {
-                // 必要に応じて処理を追加
-
+                // 検索開始時に実行したい処理をここに記述します
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "ANT+ search started...", Toast.LENGTH_SHORT).show()
+                }
+                Log.d("MainActivity", "ANT+ Search Started. RSSI Support: $supportsRssi")
             }
+
         }
 
         multiDeviceSearch = MultiDeviceSearch(this, deviceTypes, searchCallbacks)
@@ -601,7 +617,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         releaseHandle=AntPlusBikePowerPcc.requestAccess(
             this@MainActivity,
             this,
-            true, // 最初に見つかったデバイスに接続
+            false, // 最初に見つかったデバイスに接続
             0, // 近接検索なし
             accessResultReceiver,
             stateReceiver
@@ -675,8 +691,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             (-1*pitch).toString(),
             roll.toString(),
             azimuth.toString(),
-            rudmodified.toString(),
-            elemodified.toString(),
+            (-1 * rudmodified).toString(),
+            (-1 * elemodified).toString(),
             temperature.toString(),
             pressure.toString(),
             humidity.toString()
