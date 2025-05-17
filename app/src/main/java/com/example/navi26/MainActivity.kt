@@ -223,9 +223,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         val saveButton: Button = findViewById(R.id.button4)
         val resetElevatorButton: Button = findViewById(R.id.button5)
         val resetRudderButton: Button = findViewById(R.id.button6)
-        val resetPitchButton: Button = findViewById(R.id.button7)
-        val resetRollButton: Button = findViewById(R.id.button8)
-        val resetAltButton: Button = findViewById(R.id.button9)
+//        val resetPitchButton: Button = findViewById(R.id.button7)
+//        val resetRollButton: Button = findViewById(R.id.button8)
+//        val resetAltButton: Button = findViewById(R.id.button9)
 
         sensorDataUploader = SensorDataUploader(applicationContext)
         sensorDataUploader.setSensorValueProvider(this)
@@ -274,20 +274,20 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             Toast.makeText(this, "rudder reset", Toast.LENGTH_SHORT).show()
         }
 
-        resetPitchButton.setOnClickListener {
-            resetRudderElevator.savePitch(pitch)
-            Toast.makeText(this, "pitch reset", Toast.LENGTH_SHORT).show()
-        }
+//        resetPitchButton.setOnClickListener {
+//            resetRudderElevator.savePitch(pitch)
+//            Toast.makeText(this, "pitch reset", Toast.LENGTH_SHORT).show()
+//        }
 
-        resetRollButton.setOnClickListener {
-            resetRudderElevator.saveRoll(roll)
-            Toast.makeText(this, "roll reset", Toast.LENGTH_SHORT).show()
-        }
+//        resetRollButton.setOnClickListener {
+//            resetRudderElevator.saveRoll(roll)
+//            Toast.makeText(this, "roll reset", Toast.LENGTH_SHORT).show()
+//        }
 
-        resetAltButton.setOnClickListener {
-            resetRudderElevator.saveAlt(alt)
-            Toast.makeText(this, "alt reset", Toast.LENGTH_SHORT).show()
-        }
+//        resetAltButton.setOnClickListener {
+//            resetRudderElevator.saveAlt(alt)
+//            Toast.makeText(this, "alt reset", Toast.LENGTH_SHORT).show()
+//        }
 
         checkPermissions()
 
