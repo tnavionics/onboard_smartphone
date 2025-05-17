@@ -231,6 +231,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         sensorDataUploader.setSensorValueProvider(this)
 
         startButton.setOnClickListener {
+            mapView.overlays.add(polyline)
             if (!isRunning) {
                 startTime = System.currentTimeMillis()
                 isRunning = true
@@ -255,6 +256,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         resetButton.setOnClickListener {
             elapsedTimeTextView.text = "00:00"
             distanceTextview.text = "0.00m"
+            mapView.overlays.remove(polyline)
         }
         saveButton.setOnClickListener {
             Toast.makeText(this, "start uploading", Toast.LENGTH_SHORT).show()
@@ -308,7 +310,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         polyline.color = Color.RED
         polyline.width = 5f
 
-        mapView.overlays.add(polyline)
+//        mapView.overlays.add(polyline)
 
         val originalDrawable = ContextCompat.getDrawable(this, R.drawable.custom_marker)
         if (originalDrawable is BitmapDrawable) {
