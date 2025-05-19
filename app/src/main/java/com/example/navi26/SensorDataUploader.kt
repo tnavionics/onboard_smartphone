@@ -155,7 +155,7 @@ class SensorDataUploader(private val context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // 1. 'flightlogs' フォルダを検索
-                val query = "mimeType='application/vnd.google-apps.folder' and name='flightlogs_2025' and trashed=false"
+                val query = "mimeType='application/vnd.google-apps.folder' and name='flightlogs' and trashed=false"
                 val folderListResponse: FileList = driveService.files().list()
                     .setQ(query)
                     .setFields("files(id)")

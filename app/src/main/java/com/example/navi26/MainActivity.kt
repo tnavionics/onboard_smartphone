@@ -241,6 +241,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             }
 //            agoraVoiceManager.initAgoraEngine() // パーミッションがあればSDK初期化
             agoraVoiceManager.joinChannel()
+            agoraVoiceManager.startDataSending()
         }
 
         stopButton.setOnClickListener {
@@ -251,6 +252,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 sensorDataUploader.stopLogging()
             }
             agoraVoiceManager.leaveChannel()
+            agoraVoiceManager.stopDataSending()
         }
 
         resetButton.setOnClickListener {
@@ -327,9 +329,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         resetRudderElevator = ResetRudderElevator(this)
         elezero = resetRudderElevator.getElevator()
         rudzero = resetRudderElevator.getRudder()
-        pitchzero = resetRudderElevator.getPitch()
-        rollzero = resetRudderElevator.getRoll()
-        altzero = resetRudderElevator.getAlt()
+//        pitchzero = resetRudderElevator.getPitch()
+//        rollzero = resetRudderElevator.getRoll()
+//        altzero = resetRudderElevator.getAlt()
 
     }
 
@@ -379,11 +381,11 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     }
 
     override fun onOrientationChanged(azimuth2: Float, pitch2: Float, roll2: Float) {
-        pitch = pitch2
-        roll = roll2
-        azimuth = azimuth2
-        pitch -= pitchzero
-        roll -= rollzero
+        pitch3 = pitch2
+        roll3 = roll2
+        azimuth3 = azimuth2
+        pitch3 -= pitchzero
+        roll3 -= rollzero
 
         attitudeIndicatorView.updateADI(pitch, roll)
         runOnUiThread {
@@ -463,9 +465,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             try {
                 alt = values[0].toFloat() // Float型に変換
                 speed = values[1].toFloat()   // Float型に変換
-                pitch3 = values[2].toFloat() // Float型に変換
-                roll3 = values[3].toFloat() // Float型に変換
-                azimuth3 = values[4].toFloat() // Float型に変換
+                pitch = values[2].toFloat() // Float型に変換
+                roll = values[3].toFloat() // Float型に変換
+                azimuth = values[4].toFloat() // Float型に変換
                 rudder = values[5].toFloat() // Float型に変換
                 elevator = values[6].toFloat() // Float型に変換
                 temperature = values[7].toFloat() // Float型に変換

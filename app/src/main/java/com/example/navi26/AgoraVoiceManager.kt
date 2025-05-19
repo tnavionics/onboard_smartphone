@@ -8,6 +8,14 @@ import io.agora.rtc2.Constants
 import io.agora.rtc2.IRtcEngineEventHandler
 import io.agora.rtc2.RtcEngine
 import io.agora.rtc2.RtcEngineConfig
+import io.agora.rtc2.RtcEngineEx
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable.isActive
+import kotlinx.coroutines.delay
+import java.nio.ByteBuffer
+import kotlinx.coroutines.*
 
 class AgoraVoiceManager(private val mContext: Context, private val mListener: AgoraEventListener) {
 
@@ -23,7 +31,11 @@ class AgoraVoiceManager(private val mContext: Context, private val mListener: Ag
     // 一時的なテストのため、Agora Consoleで生成した一時トークンをここに貼り付けるか、nullにする
     private val TOKEN: String? = null // 例: "007eJx..."
 
-    private var mRtcEngine: RtcEngine? = null
+    private var mRtcEngine: RtcEngineEx? = null
+    private var mDataStreamId: Int = -1 // データストリームのIDを保持
+
+    private var isSendingData: Boolean = false
+    private var sendingJob: Job? = null
 
     // MainActivityなどへイベントを通知するためのインターフェース
     interface AgoraEventListener {
@@ -32,6 +44,7 @@ class AgoraVoiceManager(private val mContext: Context, private val mListener: Ag
         fun onUserMuteAudio(uid: Int, muted: Boolean)
         fun onError(err: Int)
         fun onLogMessage(message: String) // 内部メッセージ（トーストなど）を送信するためのもの
+        fun getSensorValue(): List<String> // 現在送信するデータを取得する関数
     }
 
     /**
@@ -44,12 +57,22 @@ class AgoraVoiceManager(private val mContext: Context, private val mListener: Ag
                 mEventHandler = mRtcEventHandler
                 mContext = this@AgoraVoiceManager.mContext
             }
-            mRtcEngine = RtcEngine.create(config)
+            mRtcEngine = RtcEngine.create(config) as? RtcEngineEx
 
             // ローカルオーディオの公開を有効にする (自分の声を相手に送る)
 //            mRtcEngine?.enableLocalAudio(true)
             // オーディオルーティングをスピーカーに設定
           mRtcEngine?.setEnableSpeakerphone(true)
+
+            // データストリームを作成
+            mDataStreamId = mRtcEngine?.createDataStream(true, true) ?: -1
+            if (mDataStreamId < 0) {
+                mListener.onLogMessage("データストリームの作成に失敗しました。")
+                Log.e(TAG, "Failed to create data stream.")
+            } else {
+                mListener.onLogMessage("データストリームID: $mDataStreamId")
+                Log.d(TAG, "Data stream created with ID: $mDataStreamId")
+            }
 
             mListener.onLogMessage("SDK初期化完了")
             Log.d(TAG, "Agora SDK initialized successfully.")
@@ -89,6 +112,68 @@ class AgoraVoiceManager(private val mContext: Context, private val mListener: Ag
         mRtcEngine?.leaveChannel() // NullableなmRtcEngineに対して ?. セーフコールを使用
         mListener.onLogMessage("チャンネルを離れました。")
         Log.d(TAG, "Left channel.")
+    }
+
+    /**
+     * 1秒ごとにデータを送信する処理を開始
+     */
+    fun startDataSending() {
+        if (!isSendingData && mRtcEngine != null && mDataStreamId != -1) {
+            isSendingData = true
+            sendingJob = CoroutineScope(Dispatchers.IO).launch {
+                while (isActive && isSendingData) {
+                    val dataToSend = mListener.getSensorValue()
+                    val dataString = dataToSend.joinToString(",")
+                    sendData(dataString.toByteArray())
+                    delay(1000) // 1秒待つ
+                }
+            }
+            mListener.onLogMessage("データ送信を開始します。")
+            Log.d(TAG, "Data sending started.")
+        } else if (isSendingData) {
+            mListener.onLogMessage("データ送信はすでに開始されています。")
+            Log.w(TAG, "Data sending already started.")
+        } else {
+            mListener.onLogMessage("Agora Engineが初期化されていないか、データストリームが作成されていません。")
+            Log.e(TAG, "Agora Engine not initialized or data stream not created.")
+        }
+    }
+
+    /**
+     * 1秒ごとのデータ送信を停止
+     */
+    fun stopDataSending() {
+        isSendingData = false
+        sendingJob?.cancel()
+        sendingJob = null
+        mListener.onLogMessage("データ送信を停止しました。")
+        Log.d(TAG, "Data sending stopped.")
+    }
+
+    /**
+     * データチャンネルを通じてデータを送信 (手動送信用)
+     * @param data 送信するバイト配列
+     */
+    private fun sendData(data: ByteArray) {
+        mRtcEngine?.let { engine ->
+            if (mDataStreamId != -1) {
+                val buffer = ByteBuffer.wrap(data)
+                val byteArray = buffer.array() // Convert ByteBuffer to ByteArray
+                val ret = engine.sendStreamMessage(mDataStreamId, byteArray)
+                if (ret < 0) {
+                    mListener.onLogMessage("データ送信に失敗しました: $ret")
+                    Log.e(TAG, "Failed to send data: $ret")
+                } else {
+                    Log.v(TAG, "Data sent (Stream ID: $mDataStreamId): ${String(data)}")
+                }
+            } else {
+                mListener.onLogMessage("データストリームが初期化されていません。")
+                Log.e(TAG, "Data stream not initialized.")
+            }
+        } ?: run {
+            mListener.onLogMessage("Agora Engineが初期化されていません。")
+            Log.e(TAG, "Agora Engine not initialized.")
+        }
     }
 
     /**
