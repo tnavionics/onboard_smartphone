@@ -461,7 +461,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     override fun onDataReceived(data: String) {
         val values = data.split(",")
 
-        if (values.size >= 10) {
+        if (values.size >= 12) {
             try {
                 alt = values[0].toFloat() // Float型に変換
                 speed = values[1].toFloat()   // Float型に変換
@@ -473,6 +473,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 temperature = values[7].toFloat() // Float型に変換
                 humidity = values[8].toFloat() // Float型に変換
                 pressure = values[9].toFloat() // Float型に変換
+                latitude = values[10].toDouble()
+                longitude = values[11].toDouble()
 
                 rudmodified = rudder - rudzero
                 elemodified = elevator - elezero
@@ -487,6 +489,14 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     rudText.text = "RUD : $rudmodified °"
                     eleText.text = "ELE : $elemodified °"
                     tempText.text = "$temperature ℃"
+
+                    val newLocation = Location("MicrocontrollerProvider").apply {
+                        this.latitude = latitude
+                        this.longitude = longitude
+                        this.time = System.currentTimeMillis() // 現在時刻を設定
+                    }
+
+                    onLocationChanged(newLocation)
 
                     myLocationMarker?.rotation = -azimuth // 方位角を適用
                     mapView.invalidate() // 地図を再描画
