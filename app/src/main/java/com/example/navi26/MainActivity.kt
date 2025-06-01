@@ -367,7 +367,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     override fun onPause(){
         super.onPause()
         mapView.onPause()
-        locationManager.removeUpdates(this)
+//        locationManager.removeUpdates(this)
 
         orientationSensorManager.stopListening()
     }
@@ -461,7 +461,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     override fun onDataReceived(data: String) {
         val values = data.split(",")
 
-        if (values.size >= 12) {
+        if (values.size >= 10) {
             try {
                 alt = values[0].toFloat() // Float型に変換
                 speed = values[1].toFloat()   // Float型に変換
@@ -473,11 +473,12 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 temperature = values[7].toFloat() // Float型に変換
                 humidity = values[8].toFloat() // Float型に変換
                 pressure = values[9].toFloat() // Float型に変換
-                latitude = values[10].toDouble()
-                longitude = values[11].toDouble()
+//                latitude = values[10].toDouble()
+//                longitude = values[11].toDouble()
 
                 rudmodified = rudder - rudzero
                 elemodified = elevator - elezero
+
 
                 runOnUiThread {
                     // 表示を更新
@@ -489,14 +490,6 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     rudText.text = "RUD : $rudmodified °"
                     eleText.text = "ELE : $elemodified °"
                     tempText.text = "$temperature ℃"
-
-                    val newLocation = Location("MicrocontrollerProvider").apply {
-                        this.latitude = latitude
-                        this.longitude = longitude
-                        this.time = System.currentTimeMillis() // 現在時刻を設定
-                    }
-
-                    onLocationChanged(newLocation)
 
                     myLocationMarker?.rotation = -azimuth // 方位角を適用
                     mapView.invalidate() // 地図を再描画
@@ -522,6 +515,122 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         }
     }
 
+
+/*
+    override fun onDataReceived(data: String) {
+        val values = data.split(",")
+
+        if (values.size >= 12) {
+            try {
+                alt = values[0].toFloat()
+                speed = values[1].toFloat()
+                pitch = values[2].toFloat()
+                roll = values[3].toFloat()
+                azimuth = values[4].toFloat()
+                rudder = values[5].toFloat()
+                elevator = values[6].toFloat()
+                temperature = values[7].toFloat()
+                humidity = values[8].toFloat()
+                pressure = values[9].toFloat()
+                latitude = values[10].toDouble() // クラス変数に緯度を保存
+                longitude = values[11].toDouble() // クラス変数に経度を保存
+
+                Log.d("DataReceive", "Parsed Lat: $latitude, Lon: $longitude")
+
+                rudmodified = rudder - rudzero
+                elemodified = elevator - elezero
+
+                // マイコンから受け取った緯度と経度で現在のLocationオブジェクトを構築
+                // これが地図更新の基準となります。
+                val currentActualLocation = Location("MicrocontrollerProvider").apply {
+                    this.latitude = latitude
+                    this.longitude = longitude
+                    this.time = System.currentTimeMillis() // **重要：現在時刻を設定**
+                    // 必要であれば、高度、速度、方位角もLocationオブジェクトに含める
+//                    this.altitude = alt.toDouble() // altを高度として設定
+//                    this.speed = speed             // speedを速度として設定
+                    this.bearing = azimuth.toFloat() // azimuthを方位角として設定
+                }
+
+                runOnUiThread {
+                    // GeoPoint を作成し、地図の中心を現在の位置に設定
+                    val currentPoint = GeoPoint(currentActualLocation.latitude, currentActualLocation.longitude)
+                    mapView.controller.animateTo(currentPoint) // 地図の中心をアニメーション
+
+                    // マーカーの初期化と追加（初回のみ）
+                    if (myLocationMarker == null) {
+                        myLocationMarker = Marker(mapView)
+                        myLocationMarker?.icon = scaledDrawable // scaledDrawable は別途定義されているものとします
+                        myLocationMarker?.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        mapView.overlays.add(myLocationMarker)
+                    }
+                    // マーカーの位置更新
+                    myLocationMarker?.position = currentPoint
+                    // マーカーの回転
+                    myLocationMarker?.rotation = -azimuth // 方位角を適用（OSMDroidの回転方向による）
+
+                    // 走行中フラグ (isRunning) に基づく処理
+                    if (isRunning) {
+                        if (previousLocation != null) {
+                            // 距離計算（LocationオブジェクトのdistanceToを使用）
+                            val distance = currentActualLocation.distanceTo(previousLocation!!)
+                            totalDistance += distance.toInt()
+                            distanceTextview?.text = String.format("%.2f m", totalDistance)
+                        } else {
+                            // 最初の位置情報を受信した場合の処理
+                            totalDistance = 0.0f
+                            distanceTextview?.text = String.format("%.2f m", totalDistance)
+                        }
+                        // ポリラインに点を追加
+                        polyline.addPoint(currentPoint)
+                        // 現在の位置を前の位置として保存
+                        previousLocation = currentActualLocation
+                    } else {
+                        // isRunning が false の場合、前の位置をリセット
+                        previousLocation = null
+                    }
+
+                    // 地図を再描画
+                    mapView.invalidate()
+
+                    // その他のUI表示更新
+                    altText.text = "$alt"
+                    airspeedText.text = "$speed"
+                    rudText.text = "RUD : $rudmodified °"
+                    eleText.text = "ELE : $elemodified °"
+                    tempText.text = "$temperature ℃"
+
+                    // alt の値に応じてテキストの色を変更
+                    if (alt < 1f || alt > 10f) { // Float型との比較なので、fを付けた方が安全
+                        altText.setTextColor(Color.RED)
+                    } else {
+                        altText.setTextColor(Color.WHITE)
+                    }
+                }
+
+                // attitudeIndicatorView の更新はUIスレッドでなくても良い場合がありますが、
+                // UI要素であれば runOnUiThread 内に移動する方が安全です。
+                attitudeIndicatorView.updateADI(pitch, roll)
+
+            } catch (e: NumberFormatException) {
+                runOnUiThread {
+                    altText.text = "データ形式エラー"
+                }
+                Log.e("onDataReceived", "数値変換エラー: ${e.message}", e)
+            } catch (e: IndexOutOfBoundsException) {
+                runOnUiThread {
+                    altText.text = "データ要素不足"
+                }
+                Log.e("onDataReceived", "データ要素不足エラー: ${e.message}", e)
+            }
+        } else {
+            runOnUiThread {
+                altText.text = "データ不足"
+            }
+            Log.e("onDataReceived", "データ不足: $data")
+        }
+    }
+*/
     override fun onUsbError(error: String) {
         // Handle USB errors (e.g., show a Toast)
         Toast.makeText(this, error, Toast.LENGTH_SHORT).show()
@@ -639,7 +748,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         Log.d("MainActivity", "AntPlusBikePowerPcc.requestAccess() returned")
     }
 
-    override fun onLocationChanged(location: Location) {
+    override fun onLocationChanged(location : Location) {
         val currentPoint = GeoPoint(location.latitude, location.longitude)
         mapView.controller.animateTo(currentPoint)
 
@@ -679,6 +788,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
 
         mapView.invalidate() // 地図を再描画
     }
+
 
     companion object {
         private const val LOCATION_PERMISSION_REQUEST_CODE = 123
