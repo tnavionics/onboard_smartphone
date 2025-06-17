@@ -57,7 +57,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 
-class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener, OrientationSensorListener {
+class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener {
     //initialize osm and location manager
     private lateinit var mapView: MapView
     private lateinit var locationManager: LocationManager
@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private lateinit var azimuthText: TextView//方位角
     private lateinit var pitchText: TextView//ピッチ
     private lateinit var rollText: TextView//ロール
-    private lateinit var altText: TextView  // 高度表示用
+//    private lateinit var altText: TextView  // 高度表示用
     private lateinit var airspeedText: TextView  // 対気速度表示用
     private lateinit var rudText: TextView  // ラダー舵角表示用
     private lateinit var eleText: TextView  // エレベーター舵角表示用
@@ -94,11 +94,13 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     }
 
     private lateinit var sensorDataUploader: SensorDataUploader
-    private lateinit var attitudeIndicatorView: AttitudeIndicatorView
+//    private lateinit var attitudeIndicatorView: AttitudeIndicatorView
     private lateinit var powerGraphView: PowerGraphView
+    private lateinit var altGraphView: AltGraphView
+    private lateinit var speedvectorview: SpeedVectorView
     private var sensorValueProvider: SensorValueProvider? = null
 
-    private lateinit var orientationSensorManager: GetSmartphoneAttitude
+//    private lateinit var orientationSensorManager: GetSmartphoneAttitude
 
     private lateinit var agoraVoiceManager: AgoraVoiceManager // AgoraVoiceManagerのインスタンス
     // private val REQUEST_CODE_AUDIO = 1001
@@ -141,6 +143,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private var intPower: Int = 0
     private var intCadence: Int = 0
 
+    private var speedvector : Float = 0.0f
+
     var rudzero : Float = 0.0f
     var elezero : Float = 0.0f
     var pitchzero : Float = 0.0f
@@ -182,9 +186,9 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         setContentView(R.layout.activity_main)
 
         val sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
-        orientationSensorManager = GetSmartphoneAttitude(sensorManager, this)
+//       orientationSensorManager = GetSmartphoneAttitude(sensorManager, this)
 
-        orientationSensorManager.startListening()
+//        orientationSensorManager.startListening()
 
         agoraVoiceManager = AgoraVoiceManager(this@MainActivity, this@MainActivity)
         checkAndRequestPermissions()
@@ -202,25 +206,27 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         // 常に画面を明るく保つ (WindowManager フラグを使用する代替手段 - より推奨)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        altText = findViewById(R.id.alt)
+    //    altText = findViewById(R.id.alt)
         airspeedText = findViewById(R.id.airspeed)
-//        pitchText = findViewById(R.id.pitch)
+        pitchText = findViewById(R.id.pitch)
 //        rollText = findViewById(R.id.roll)
 //        azimuthText = findViewById(R.id.azimuth)
         rudText = findViewById(R.id.rud)
         eleText = findViewById(R.id.ele)
         tempText = findViewById(R.id.temp)
         powerText = findViewById(R.id.power)
-        cadenceText = findViewById(R.id.cadence)
+//        cadenceText = findViewById(R.id.cadence)
         elapsedTimeTextView = findViewById(R.id.timeElapsedTextview)
         distanceTextview = findViewById(R.id.distanceTextview)
-        attitudeIndicatorView = findViewById(R.id.attitudeIndicatorView)
-        powerGraphView = findViewById(R.id.powerGraphView)
+//        attitudeIndicatorView = findViewById(R.id.attitudeIndicatorView)
+        altGraphView = findViewById(R.id.altGraphView)
+//        powerGraphView = findViewById(R.id.powerGraphView)
+        speedvectorview = findViewById(R.id.SpeedVectorView)
 
         val startButton: Button = findViewById(R.id.button1)
         val stopButton: Button = findViewById(R.id.button2)
-        val resetButton: Button = findViewById(R.id.button3)
-        val saveButton: Button = findViewById(R.id.button4)
+//        val resetButton: Button = findViewById(R.id.button3)
+//        val saveButton: Button = findViewById(R.id.button4)
         val resetElevatorButton: Button = findViewById(R.id.button5)
         val resetRudderButton: Button = findViewById(R.id.button6)
 //        val resetPitchButton: Button = findViewById(R.id.button7)
@@ -253,8 +259,14 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             }
             agoraVoiceManager.leaveChannel()
             agoraVoiceManager.stopDataSending()
+            Toast.makeText(this, "start uploading", Toast.LENGTH_SHORT).show()
+            sensorDataUploader.closeAndUploadToDrive()
+            Toast.makeText(this, "upload successful", Toast.LENGTH_SHORT).show()
+            elapsedTimeTextView.text = "00:00"
+            distanceTextview.text = "0.00m"
+            mapView.overlays.remove(polyline)
         }
-
+/*
         resetButton.setOnClickListener {
             elapsedTimeTextView.text = "00:00"
             distanceTextview.text = "0.00m"
@@ -265,7 +277,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             sensorDataUploader.closeAndUploadToDrive()
             Toast.makeText(this, "upload successful", Toast.LENGTH_SHORT).show()
         }
-
+*/
         resetElevatorButton.setOnClickListener {
             resetRudderElevator.saveElevator(elevator)
             Toast.makeText(this, "elevator reset", Toast.LENGTH_SHORT).show()
@@ -361,7 +373,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1, 0f, this)
         mapView.onResume()
 
-        orientationSensorManager.startListening()
+//        orientationSensorManager.startListening()
     }
 
     override fun onPause(){
@@ -369,7 +381,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         mapView.onPause()
 //        locationManager.removeUpdates(this)
 
-        orientationSensorManager.stopListening()
+//        orientationSensorManager.stopListening()
     }
 
     override fun onDestroy() {
@@ -379,7 +391,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         releaseHandle?.close()
         agoraVoiceManager.release() // SDKリソースを解放
     }
-
+/*
     override fun onOrientationChanged(azimuth2: Float, pitch2: Float, roll2: Float) {
         pitch3 = pitch2
         roll3 = roll2
@@ -393,11 +405,11 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             mapView.invalidate() // 地図を再描画
         }
     }
-
+*/
     // onSensorNotAvailableメソッドも正しく実装されていることを確認
-    override fun onSensorNotAvailable() {
+//    override fun onSensorNotAvailable() {
 
-    }
+//    }
 
     private fun hasAllRequiredPermissions(): Boolean {
         return REQUIRED_PERMISSIONS.all {
@@ -468,8 +480,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 pitch = values[2].toFloat() // Float型に変換
                 roll = values[3].toFloat() // Float型に変換
                 azimuth = values[4].toFloat() // Float型に変換
-                rudder = values[5].toFloat() // Float型に変換
-                elevator = values[6].toFloat() // Float型に変換
+                rudder = 0.25f *(values[5].toFloat()) // Float型に変換
+                elevator = 0.25f * (values[6].toFloat()) // Float型に変換
                 temperature = values[7].toFloat() // Float型に変換
                 humidity = values[8].toFloat() // Float型に変換
                 pressure = values[9].toFloat() // Float型に変換
@@ -482,18 +494,18 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
 
                 runOnUiThread {
                     // 表示を更新
-                    altText.text = "$alt"
+//                    altText.text = "$alt"
                     airspeedText.text = "$speed"
-//                    pitchText.text = "PITCH : $pitch deg"
+                    pitchText.text = "${pitch * -1}"
 //                    rollText.text = "ROLL : $roll deg"
 //                    azimuthText.text = "AZIMUTH : $azimuth deg"
-                    rudText.text = "RUD : $rudmodified °"
-                    eleText.text = "ELE : $elemodified °"
+                    rudText.text = "$rudmodified"
+                    eleText.text = "$elemodified"
                     tempText.text = "$temperature ℃"
 
                     myLocationMarker?.rotation = -azimuth // 方位角を適用
                     mapView.invalidate() // 地図を再描画
-
+/*
                     if (alt < 1) {
                         altText.setTextColor(Color.RED) // 正の値の場合は緑色
                     } else if (alt > 10) {
@@ -501,16 +513,18 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     } else {
                         altText.setTextColor(Color.WHITE) // 0の場合は黒色
                     }
-
+*/
                 }
-                attitudeIndicatorView.updateADI(pitch, roll)
+//                attitudeIndicatorView.updateADI(pitch, roll)
+                altGraphView.updateALT(alt)
+
             } catch (e: NumberFormatException) {
                 // 数値に変換できない場合の処理
-                altText.text = "データ形式エラー"
+//                altText.text = "データ形式エラー"
                 Log.e("onDataReceived", "数値変換エラー: ${e.message}")
             }
         } else {
-            altText.text = "データ不足"
+//            altText.text = "データ不足"
             Log.e("onDataReceived", "データ不足: ${data}")
         }
     }
@@ -759,7 +773,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             mapView.overlays.add(myLocationMarker)
         }
         myLocationMarker?.position = currentPoint
-
+        speedvectorview.updateBearing(location.bearing)
         if (isRunning) {
             if (previousLocation != null) {
                 val distance = location.distanceTo(previousLocation!!)
@@ -787,6 +801,12 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         }
 
         mapView.invalidate() // 地図を再描画
+        val geospeed = location.getSpeed() // メートル/秒
+        if (location.hasBearing() && geospeed > 3) {
+            speedvector = location.getBearing() // 北を0度とする方位角
+        } else {
+            speedvector = 0f
+        }
     }
 
 
