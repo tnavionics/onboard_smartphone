@@ -1,4 +1,4 @@
-package com.example.navi26
+package com.example.BT2025
 //This app is developed for human powered airplane
 //The target of this app is correcting and showing data for effective flight
 //import AttitudeIndicatorView
@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.location.Location
@@ -36,8 +35,8 @@ import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc
 import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc.IPluginAccessResultReceiver
 import com.dsi.ant.plugins.antplus.pccbase.MultiDeviceSearch.MultiDeviceSearchResult
 import com.dsi.ant.plugins.antplus.pccbase.PccReleaseHandle
-import com.example.navi26.SensorDataUploader.SensorValueProvider
-import com.example.navi26.UsbListener.UsbDataListener
+import com.example.BT2025.SensorDataUploader.SensorValueProvider
+import com.example.BT2025.UsbListener.UsbDataListener
 import kotlinx.coroutines.MainScope
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -50,7 +49,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
-import android.graphics.Path
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.PowerManager

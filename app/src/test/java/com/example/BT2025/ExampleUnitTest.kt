@@ -1,4 +1,4 @@
-package com.example.navi26
+package com.example.BT2025
 
 import org.junit.Test
 

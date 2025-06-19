@@ -1,4 +1,4 @@
-package com.example.navi26
+package com.example.BT2025
 
 object Constants {
     const val INTENT_ACTION_GRANT_USB = "com.example.navi26.GRANT_USB" // 例: アプリのパッケージ名 + ".GRANT_USB"

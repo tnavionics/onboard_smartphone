@@ -1,4 +1,4 @@
-package com.example.navi26
+package com.example.BT2025
 
 import android.content.Context
 import android.util.Log
@@ -12,7 +12,6 @@ import io.agora.rtc2.RtcEngineEx
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable.isActive
 import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
 import kotlinx.coroutines.*

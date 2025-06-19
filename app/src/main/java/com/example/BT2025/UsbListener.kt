@@ -1,4 +1,4 @@
-package com.example.navi26
+package com.example.BT2025
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -10,7 +10,6 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
-import android.util.Log
 import kotlinx.coroutines.* // For background tasks
 import java.io.IOException
 import com.hoho.android.usbserial.util.SerialInputOutputManager

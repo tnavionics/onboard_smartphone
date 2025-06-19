@@ -1,20 +1,15 @@
-package com.example.navi26
+package com.example.BT2025
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.drawable.BitmapDrawable // BitmapDrawable をインポート
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat // ContextCompat をインポート
 import kotlin.math.min
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.max
 
 // res/drawableフォルダに 'custom_marker.png' (または他の画像形式) を追加してください。
 // 例として、上向きの矢印やコンパスの針のような画像が適しています。

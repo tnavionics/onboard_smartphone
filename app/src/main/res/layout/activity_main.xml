@@ -221,7 +221,7 @@
                 android:id="@+id/attitudeIndicatorView"
                 android:layout_width="match_parent"
                 android:layout_height="150dp" /-->
-            <com.example.navi26.AltGraphView
+            <com.example.BT2025.AltGraphView
                 android:id="@+id/altGraphView"
                 android:layout_width="match_parent"
                 android:layout_height="200dp" />
@@ -265,7 +265,7 @@
                         android:layout_gravity="bottom|end"
                         android:layout_marginStart="8dp" /> </FrameLayout>
 
-                <com.example.navi26.SpeedVectorView
+                <com.example.BT2025.SpeedVectorView
                     android:id="@+id/SpeedVectorView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"/>
