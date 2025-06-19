@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     private lateinit var eleText: TextView  // エレベーター舵角表示用
     private lateinit var tempText: TextView //温度
     private lateinit var powerText: TextView //出力
-    private lateinit var cadenceText: TextView //回転数
+//    private lateinit var cadenceText: TextView //回転数
 
     private lateinit var elapsedTimeTextView: TextView
     private lateinit var distanceTextview: TextView
@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
 
     private lateinit var sensorDataUploader: SensorDataUploader
 //    private lateinit var attitudeIndicatorView: AttitudeIndicatorView
-    private lateinit var powerGraphView: PowerGraphView
+//    private lateinit var powerGraphView: PowerGraphView
     private lateinit var altGraphView: AltGraphView
     private lateinit var speedvectorview: SpeedVectorView
     private var sensorValueProvider: SensorValueProvider? = null
@@ -503,7 +503,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     eleText.text = "$elemodified"
                     tempText.text = "$temperature ℃"
 
-                    myLocationMarker?.rotation = -azimuth // 方位角を適用
+                    myLocationMarker?.rotation = azimuth // 方位角を適用
                     mapView.invalidate() // 地図を再描画
 /*
                     if (alt < 1) {
@@ -713,7 +713,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 ) {
                     power = calculatedPower.toFloat()
                     intPower = power.toInt()
-                    powerGraphView.updatePowerGraph(power)
+//                    powerGraphView.updatePowerGraph(power)
                     runOnUiThread {
                         powerText?.text = "$intPower"
                     }
@@ -731,7 +731,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     cadence = calculatedCrankCadence.toFloat()
                     intCadence = cadence.toInt()
                     runOnUiThread {
-                        cadenceText?.text = "$intCadence"
+//                        cadenceText?.text = "$intCadence"
                     }
                 }
             }
