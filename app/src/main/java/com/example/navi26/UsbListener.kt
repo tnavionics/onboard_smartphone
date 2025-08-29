@@ -1,4 +1,4 @@
-package com.example.BT2025
+package com.example.navi26
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -111,7 +111,7 @@ class UsbListener(private val uiScope: CoroutineScope) { // Inject a CoroutineSc
         try {
             // シリアル通信の設定
             port?.open(connection)
-            port?.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)//arduino uno の場合は9600
+            port?.setParameters(9600, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)//arduino uno の場合は9600
 
             // データの送受信を管理する SerialInputOutputManager を開始
             val ioManager = SerialInputOutputManager(port, object : SerialInputOutputManager.Listener {

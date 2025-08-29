@@ -21,6 +21,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "2025本番用"
+rootProject.name = "NAVI26"
 include(":app")
  

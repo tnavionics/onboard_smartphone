@@ -1,4 +1,4 @@
-package com.example.BT2025
+package com.example.navi26
 //This app is developed for human powered airplane
 //The target of this app is correcting and showing data for effective flight
 //import AttitudeIndicatorView
@@ -35,8 +35,8 @@ import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc
 import com.dsi.ant.plugins.antplus.pccbase.AntPluginPcc.IPluginAccessResultReceiver
 import com.dsi.ant.plugins.antplus.pccbase.MultiDeviceSearch.MultiDeviceSearchResult
 import com.dsi.ant.plugins.antplus.pccbase.PccReleaseHandle
-import com.example.BT2025.SensorDataUploader.SensorValueProvider
-import com.example.BT2025.UsbListener.UsbDataListener
+import com.example.navi26.SensorDataUploader.SensorValueProvider
+import com.example.navi26.UsbListener.UsbDataListener
 import kotlinx.coroutines.MainScope
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -54,6 +54,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
+//import com.example.app2026.R
 
 class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, SensorDataUploader.SensorValueProvider, AgoraVoiceManager.AgoraEventListener {
     //initialize osm and location manager
@@ -219,6 +220,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
 //        attitudeIndicatorView = findViewById(R.id.attitudeIndicatorView)
         altGraphView = findViewById(R.id.altGraphView)
 //        powerGraphView = findViewById(R.id.powerGraphView)
+        textStatus = findViewById(R.id.status)
         speedvectorview = findViewById(R.id.SpeedVectorView)
 
         val startButton: Button = findViewById(R.id.button1)
@@ -243,7 +245,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 startButton.text = "TRACKING"
                 sensorDataUploader.startLogging()
             }
-//            agoraVoiceManager.initAgoraEngine() // パーミッションがあればSDK初期化
+            agoraVoiceManager.initAgoraEngine() // パーミッションがあればSDK初期化
             agoraVoiceManager.joinChannel()
             agoraVoiceManager.startDataSending()
         }
@@ -261,7 +263,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             sensorDataUploader.closeAndUploadToDrive()
             Toast.makeText(this, "upload successful", Toast.LENGTH_SHORT).show()
             elapsedTimeTextView.text = "00:00"
-            distanceTextview.text = "0.00m"
+            distanceTextview.text = "0.00km"
             mapView.overlays.remove(polyline)
         }
 /*
@@ -316,19 +318,33 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         mapView.setTileSource(TileSourceFactory.MAPNIK)
         mapView.setBuiltInZoomControls(true)
         mapView.setMultiTouchControls(true)
-        mapView.controller.setZoom(17.0) // 初期ズームレベル
+        mapView.controller.setZoom(12.0) // 初期ズームレベル
 
         polyline = Polyline(mapView)
         polyline.color = Color.RED
         polyline.width = 5f
 
+        addPylon(mapView, 35.294230, 136.254344, "P点", "プラットホーム")
+        addPylon(mapView, 35.368138, 136.174102, "T点", "竹島側ポイント")
+        addPylon(mapView, 35.274218, 136.136190, "O点", "沖島側ポイント")
+        addPylon(mapView, 35.297069, 136.243910, "1km", "1km先パイロン")
+        addIslands(mapView, 35.298151695823215, 136.17830990038655, "多景島", "Takeshima")
+        addIslands(mapView, 35.42400241820458, 136.14374669333162, "竹生島", "Chikubu-jima")
+        addIslands(mapView, 35.208716491089156, 136.06395470807868, "沖島", "Okinoshima")
+        addelevatortower(mapView, 35.29666611837718, 136.2797522368249, "エレベータ塔", "Elevator Tower")
+        addIbuki(mapView, 35.4307051776321, 136.40850510258204, "Ibuki", "Ibuki")
+        addAgagami(mapView, 35.23512529647162, 136.19781616158707, "Agagami", "Agagami")
+        addHotel(mapView, 35.31575404484838, 136.26618702533327, "Hotel", "Hotel")
+        drawLineBetweenTwoPoints(mapView, 35.294230, 136.254344, 35.300501, 136.233816, Color.BLUE, 5.0f)
+        drawLineBetweenTwoPoints(mapView, 35.300501, 136.233816, 35.368138, 136.174102, Color.BLUE, 5.0f)
+        drawLineBetweenTwoPoints(mapView, 35.300501, 136.233816, 35.274218, 136.136190, Color.BLUE, 5.0f)
 //        mapView.overlays.add(polyline)
 
         val originalDrawable = ContextCompat.getDrawable(this, R.drawable.custom_marker)
         if (originalDrawable is BitmapDrawable) {
             val originalBitmap = originalDrawable.bitmap
-            val newWidth = (originalBitmap.width * 0.03).toInt() // 例：60% の幅
-            val newHeight = (originalBitmap.height * 0.03).toInt() // 例：60% の高さ
+            val newWidth = (originalBitmap.width * 0.01).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.01).toInt() // 例：60% の高さ
             val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
             scaledDrawable = BitmapDrawable(resources, scaledBitmap)
         }
@@ -478,8 +494,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                 pitch = values[2].toFloat() // Float型に変換
                 roll = values[3].toFloat() // Float型に変換
                 azimuth = values[4].toFloat() // Float型に変換
-                rudder = 0.25f *(values[5].toFloat()) // Float型に変換
-                elevator = 0.25f * (values[6].toFloat()) // Float型に変換
+                rudder = -0.16f *(values[5].toFloat()) // Float型に変換
+                elevator = -0.25f * (values[6].toFloat()) // Float型に変換
                 temperature = values[7].toFloat() // Float型に変換
                 humidity = values[8].toFloat() // Float型に変換
                 pressure = values[9].toFloat() // Float型に変換
@@ -501,7 +517,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
                     eleText.text = "$elemodified"
                     tempText.text = "$temperature ℃"
 
-                    myLocationMarker?.rotation = azimuth // 方位角を適用
+                    myLocationMarker?.rotation = -1*azimuth // 方位角を適用
                     mapView.invalidate() // 地図を再描画
 /*
                     if (alt < 1) {
@@ -662,7 +678,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }.toTypedArray()
 
-        startMultiDeviceSearch()
+//        startMultiDeviceSearch()
+        connectToPowerMeter()
 
     }
 
@@ -671,7 +688,7 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         val deviceTypes = EnumSet.of(DeviceType.BIKE_POWER)
         val searchCallbacks: SearchCallbacks = object : SearchCallbacks {
             override fun onDeviceFound(deviceFound: MultiDeviceSearchResult) {
-                connectToPowerMeter(deviceFound)
+//                connectToPowerMeter(deviceFound)
             }
 
             override fun onSearchStopped(reason: RequestAccessResult) {
@@ -699,8 +716,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     }
 
     //Function to connect to power meter and receive power and cadence
-    private fun connectToPowerMeter(deviceFound: MultiDeviceSearchResult) {
-        Log.d("MainActivity", "connectToPowerMeter() called for device ID: ${deviceFound.antDeviceNumber}")
+    private fun connectToPowerMeter() {
+//        Log.d("MainActivity", "connectToPowerMeter() called for device ID: ${deviceFound.antDeviceNumber}")
         val calculatedPowerReceiver =
             object : AntPlusBikePowerPcc.ICalculatedPowerReceiver {
                 override fun onNewCalculatedPower(
@@ -750,10 +767,10 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
         //Requesting ant+ plugin service
         Log.d("MainActivity", "Calling AntPlusBikePowerPcc.requestAccess()")
         releaseHandle=AntPlusBikePowerPcc.requestAccess(
-            this@MainActivity,
             this,
-            false, // 最初に見つかったデバイスに接続
-            0, // 近接検索なし
+            61816,
+            6, // 最初に見つかったデバイスに接続
+//            6, // 近接検索なし
             accessResultReceiver,
             stateReceiver
         )
@@ -761,55 +778,345 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
     }
 
     override fun onLocationChanged(location : Location) {
+        // 現在の位置情報をGeoPointに変換
         val currentPoint = GeoPoint(location.latitude, location.longitude)
-        mapView.controller.animateTo(currentPoint)
 
+        // マーカーがまだ初期化されていない場合、初期化して地図に追加
+        // これは一度だけ行う処理なので、精度チェックの外側で問題ありません
         if (myLocationMarker == null) {
             myLocationMarker = Marker(mapView)
-            myLocationMarker?.icon = scaledDrawable
-            myLocationMarker?.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-            mapView.overlays.add(myLocationMarker)
+            myLocationMarker?.icon = scaledDrawable // マーカーアイコンを設定
+            myLocationMarker?.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER) // マーカーのアンカーポイントを設定
+            mapView.overlays.add(myLocationMarker) // 地図のオーバーレイにマーカーを追加
         }
-        myLocationMarker?.position = currentPoint
-        speedvectorview.updateBearing(location.bearing)
-        if (isRunning) {
-            if (previousLocation != null) {
-                val distance = location.distanceTo(previousLocation!!)
-                totalDistance += distance.toInt()
-                latitude = location.latitude
-                longitude = location.longitude
 
-                runOnUiThread {
-                    distanceTextview?.text = String.format("%.2f m", totalDistance)
+        // **精度によるフィルタリングのしきい値**
+        // 例えば、精度が10メートル以内であればその位置情報を有効と判断する
+        val ACCURACY_THRESHOLD_METERS = 10.0f // この値を調整して、適切な精度を設定してください
+
+        // 位置情報が指定された精度しきい値よりも良い場合のみ処理を進める
+        if (location.accuracy < ACCURACY_THRESHOLD_METERS) {
+            // **変更点: マーカーの位置更新も精度チェックの内側に移動**
+            myLocationMarker?.position = currentPoint // マーカーの位置を現在のGPS位置に更新
+
+            // 地図の中心を現在の位置にアニメーション
+            mapView.controller.animateTo(currentPoint)
+
+            // 速度ベクトルビューの方位を更新 (精度が良い場合のみ)
+            speedvectorview.updateBearing(location.bearing)
+
+            // 追跡が実行中の場合のみ、距離計算とポリライン描画のロジックを適用
+            if (isRunning) {
+                // 前回の位置情報が存在する場合（2回目以降の位置情報受信）
+                if (previousLocation != null) {
+                    val distance = location.distanceTo(previousLocation!!) // 現在の位置と前回の位置間の距離を計算（メートル単位）
+                    val timeElapsedSeconds = (location.elapsedRealtimeNanos - previousLocation!!.elapsedRealtimeNanos) / 1_000_000_000.0f
+                    if (timeElapsedSeconds > 0) distance / timeElapsedSeconds else 0.0f
+
+                    // 距離計算とポリライン描画は、精度が良い位置情報に対して実行
+                    totalDistance += distance // 有効な距離のみ加算
+                    runOnUiThread {
+                        distanceTextview?.text = String.format("%.2f km", totalDistance/1000)
+                    }
+                    polyline.addPoint(currentPoint) // 有効な移動点のみポリラインに追加
+
+                    // 緯度と経度は常に最新の位置で更新
+                    latitude = location.latitude
+                    longitude = location.longitude
+                    // 現在の位置を次の計算のためにpreviousLocationとして保存
+                    previousLocation = location
+                } else {
+                    // 最初の位置情報を受信した場合の処理 (previousLocation の初期化)
+                    previousLocation = location // 最初の位置をpreviousLocationとして設定
+                    totalDistance = 0.0f // 総距離をリセット
+                    latitude = location.latitude // 初期位置の緯度を設定
+                    longitude = location.longitude // 初期位置の経度を設定
+
+                    runOnUiThread {
+                        distanceTextview?.text = String.format("%.2f m", totalDistance)
+                    }
+                    // 最初の点は、追跡の開始地点として常にポリラインに追加
+                    polyline.addPoint(currentPoint)
                 }
             } else {
-                // 最初の位置情報を受信した場合の処理 (previousLocation の初期化)
-                previousLocation = location
-
-                totalDistance = 0.0f // 必要に応じてリセット
-                runOnUiThread {
-                    distanceTextview?.text = String.format("%.2f m", totalDistance)
-                }
+                // isRunning が false の場合（追跡が停止している場合）、
+                // previousLocation を null にリセットして状態をクリア
+                previousLocation = null
             }
-            polyline.addPoint(currentPoint)
-            previousLocation = location // 現在の位置を前の位置として保存 (isRunning が true の場合のみ更新)
+
+            // GPSから取得した現在の速度 (メートル/秒)
+            val geospeed = location.getSpeed()
+
+            // 方位が利用可能で、かつ速度がある程度（例えば1m/s以上）ある場合のみ、速度ベクトルの方位を更新
+            if (location.hasBearing() && geospeed > 1) {
+                speedvector = location.getBearing() // 北を0度とする方位角
+            } else {
+                speedvector = 0f // それ以外の場合は方位を0にリセット
+            }
+
         } else {
-            // isRunning が false の場合、previousLocation を null にリセット
-            previousLocation = null
+            // 精度が悪い場合は、地図の中心移動、マーカーの位置更新、距離計算、速度の方向計算を行わない
+            // このブロックに入った場合、myLocationMarker?.position も更新されないため、
+            // マーカーは最後に精度が良かった場所にとどまります。
+
+            // オプション: 精度が悪い場合は previousLocation を null にリセットすることで、
+            // 精度が回復した際に距離計算がリセットされ、不連続な計算を防ぐことができます。
+            // previousLocation = null
         }
 
-        mapView.invalidate() // 地図を再描画
-        val geospeed = location.getSpeed() // メートル/秒
-        if (location.hasBearing() && geospeed > 3) {
-            speedvector = location.getBearing() // 北を0度とする方位角
-        } else {
-            speedvector = 0f
-        }
+        mapView.invalidate() // 地図を再描画して、マーカーやポリラインの変更を反映
     }
+
+    fun drawLineBetweenTwoPoints(
+        mapView: MapView,
+        startLatitude: Double,
+        startLongitude: Double,
+        endLatitude: Double,
+        endLongitude: Double,
+        lineColor: Int,
+        lineWidth: Float
+    ): Polyline {
+
+        // GeoPointオブジェクトを作成
+        val startPoint = GeoPoint(startLatitude, startLongitude)
+        val endPoint = GeoPoint(endLatitude, endLongitude)
+
+        // Polylineオブジェクトを作成
+        val polyline = Polyline()
+
+        // 線の色と太さを設定
+        polyline.color = lineColor
+        polyline.width = lineWidth
+
+        // 線の頂点リストを作成し、追加
+        val points = ArrayList<GeoPoint>()
+        points.add(startPoint)
+        points.add(endPoint)
+        polyline.setPoints(points)
+
+        // MapViewのオーバーレイに追加
+        mapView.overlayManager.add(polyline)
+
+        // MapViewを再描画して線を表示
+        mapView.invalidate()
+
+        return polyline
+    }
+
+    private fun addPylon(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+        if (mapView == null) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = Marker(mapView)
+        marker.position = point
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+        // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+        val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.pylon)
+
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.015).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.02).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
+    private fun addelevatortower(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+        if (mapView == null) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = Marker(mapView)
+        marker.position = point
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+        // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+        val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.katakana_04_e)
+
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.1).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.1).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
+    private fun addIbuki(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+        if (mapView == null) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = Marker(mapView)
+        marker.position = point
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+        // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+        val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.katakana_02_i)
+
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.1).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.1).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
+    private fun addAgagami(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+        if (mapView == null) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = Marker(mapView)
+        marker.position = point
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+        // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+        val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.katakana_01_a)
+
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.1).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.1).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
+    private fun addHotel(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+        if (mapView == null) return
+
+        val point = GeoPoint(latitude, longitude)
+        val marker = Marker(mapView)
+        marker.position = point
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+        // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+        val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.hotel)
+
+        if (originalDrawable is BitmapDrawable) {
+            val originalBitmap = originalDrawable.bitmap
+            val newWidth = (originalBitmap.width * 0.06).toInt() // 例：60% の幅
+            val newHeight = (originalBitmap.height * 0.06).toInt() // 例：60% の高さ
+            val scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+            scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+        }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
+
+    private fun addIslands(mapView: MapView?, latitude: Double, longitude: Double, title: String, snippet: String) {
+            if (mapView == null) return
+
+            val point = GeoPoint(latitude, longitude)
+            val marker = Marker(mapView)
+            marker.position = point
+            marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+
+            // マーカーアイコンの設定 (res/drawableフォルダに画像を入れてください。例: my_marker_icon.png)
+            val originalDrawable: Drawable? = ContextCompat.getDrawable(this, R.drawable.islands)
+
+            if (originalDrawable is BitmapDrawable) {
+                val originalBitmap = originalDrawable.bitmap
+                val newWidth = (originalBitmap.width * 0.03).toInt() // 例：60% の幅
+                val newHeight = (originalBitmap.height * 0.03).toInt() // 例：60% の高さ
+                val scaledBitmap =
+                    Bitmap.createScaledBitmap(originalBitmap, newWidth, newHeight, true)
+                scaledDrawable = BitmapDrawable(resources, scaledBitmap)
+            }
+
+        marker.icon = scaledDrawable
+
+        marker.title = title
+        marker.snippet = snippet
+
+        marker.setOnMarkerClickListener { marker, mapView ->
+            marker.showInfoWindow()
+            true
+        }
+
+        mapView.overlayManager.add(marker)
+        mapView.invalidate()
+    }
+
 
 
     companion object {
         private const val LOCATION_PERMISSION_REQUEST_CODE = 123
+
+        // GPSドリフトによる微小な移動を距離加算から除外するための最小速度しきい値 (メートル/秒)
+    // この値より低い速度での移動は距離としてカウントされません。
+    // アプリケーションの要件に応じて調整してください。
+        private const val MIN_SPEED_THRESHOLD_MPS = 0.5f // 例: 0.5 m/s (時速約1.8km)
+
+        // GPSの大きな位置ずれ（ジャンプ）を距離加算から除外するための最大速度しきい値 (メートル/秒)
+    // この値より高い速度での移動は、GPSエラーとして無視されます。
+    // アプリケーションの要件に応じて調整してください。
+        private const val MAX_SPEED_THRESHOLD_MPS = 50.0f // 例: 50 m/s (時速約180km)
     }
 
     override fun onStop() {
@@ -833,8 +1140,8 @@ class MainActivity : AppCompatActivity(), UsbDataListener, LocationListener, Sen
             (-1*pitch).toString(),
             roll.toString(),
             azimuth.toString(),
-            (-1 * rudmodified).toString(),
-            (-1 * elemodified).toString(),
+            rudmodified.toString(),
+            elemodified.toString(),
             temperature.toString(),
             pressure.toString(),
             humidity.toString()

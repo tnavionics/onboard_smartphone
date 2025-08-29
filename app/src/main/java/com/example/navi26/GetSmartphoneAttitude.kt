@@ -1,4 +1,4 @@
-package com.example.BT2025
+package com.example.navi26
 
 import android.hardware.Sensor
 import android.hardware.SensorEvent

@@ -1,4 +1,4 @@
-package com.example.BT2025
+package com.example.navi26
 
 import android.content.Context
 import android.graphics.Bitmap

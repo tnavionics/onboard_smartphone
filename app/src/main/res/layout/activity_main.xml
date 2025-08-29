@@ -20,18 +20,10 @@
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="match_parent">
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="RUD"
-                    android:textSize="12sp"
-                    android:textColor="@android:color/white"
-                    android:layout_gravity="top|start" />
-
-                <TextView
-                    android:id="@+id/rud"
+                    android:id="@+id/power"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="0dp"
@@ -44,7 +36,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="deg"
+                    android:text="W"
                     android:textSize="18sp"
                     android:textColor="@android:color/white"
                     android:layout_gravity="bottom|end"
@@ -73,16 +65,22 @@
                     android:textSize="18sp"
                     android:textColor="@android:color/white"
                     android:layout_gravity="bottom|end"
-                    android:layout_marginStart="8dp" />
-
-            </FrameLayout>
+                    android:layout_marginStart="8dp" /></FrameLayout>
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="wrap_content">
 
                 <TextView
-                    android:id="@+id/power"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RUD"
+                    android:textSize="12sp"
+                    android:textColor="@android:color/white"
+                    android:layout_gravity="top|start" />
+
+                <TextView
+                    android:id="@+id/rud"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="0dp"
@@ -95,7 +93,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="W"
+                    android:text="deg"
                     android:textSize="18sp"
                     android:textColor="@android:color/white"
                     android:layout_gravity="bottom|end"
@@ -170,6 +168,14 @@
 
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="---"
+                android:textColor="@android:color/white"
+                android:textSize="15sp" />
 
             <TextView
                 android:id="@+id/temp"
@@ -221,7 +227,7 @@
                 android:id="@+id/attitudeIndicatorView"
                 android:layout_width="match_parent"
                 android:layout_height="150dp" /-->
-            <com.example.BT2025.AltGraphView
+            <com.example.navi26.AltGraphView
                 android:id="@+id/altGraphView"
                 android:layout_width="match_parent"
                 android:layout_height="200dp" />
@@ -265,7 +271,7 @@
                         android:layout_gravity="bottom|end"
                         android:layout_marginStart="8dp" /> </FrameLayout>
 
-                <com.example.BT2025.SpeedVectorView
+                <com.example.navi26.SpeedVectorView
                     android:id="@+id/SpeedVectorView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"/>
@@ -429,7 +435,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:singleLine="true"
-            android:text="0.00m"
+            android:text="0.00km"
             android:textColor="@android:color/black"
             android:textSize="35sp" />
 

@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.BT2025"
+    namespace = "com.example.navi26"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.BT2025"
+        applicationId = "com.example.navi26"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
